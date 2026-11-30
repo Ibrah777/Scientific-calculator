@@ -1800,7 +1800,7 @@ def parse_organic(smiles):
             if current is not None:connect(current,index,pending or 1)
             current=index;pending=None
         elif token in ("-","=","#"):
-            if current is None or pending is not None or last==")":raise ValueError("Liaison mal placée.")
+            if current is None or pending is not None:raise ValueError("Liaison mal placée.")
             pending={"-":1,"=":2,"#":3}[token]
         elif token=="(":
             if current is None or pending is not None or last in ("(","-","=","#"):raise ValueError("Branche mal placée.")
@@ -1860,7 +1860,7 @@ def organic_groups(elements,adj,hydrogens,bonds):
         if e=="N" and any(elements[j]=="C" for j,_ in neighbors) and all(o==1 for _,o in neighbors) and not any(elements[j]=="C" and any(elements[k]=="O" and order==2 for k,order in adj[j]) for j,_ in neighbors):
             add("Amine (motif)",i)
     for a,b,o in bonds:
-        if elements[a]==elements[b]=="C" and o in (2,3):add("Liaison C=C" if o==2 else "Liaison C≡C",min(a,b))
+        if elements[a]==elements[b]=="C" and o in (2,3):add("Liaison C=C" if o==2 else "Liaison C≡C",(a,b))
     return groups
 
 MOLECULES={
@@ -2502,6 +2502,7 @@ def selftest():
     }
     for expression,expected in organic.items():
         assert calculate(expression)["text"]==expected,expression
+    assert calculate('molecule("CC(O)=O")')["text"]=="C2H4O2"
     assert "Alcool" in calculate('molecule("CCO")')["table"]["rows"][6][1]
     assert "Ester" in calculate('molecule("CC(=O)OCC")')["table"]["rows"][6][1]
     assert len(calculate('molecule("C1CCCCC1")')["molecule"]["bonds"])==6
@@ -2510,7 +2511,7 @@ def selftest():
     for invalid in ['molecule("c1ccccc1")','molecule("C(C)(C)(C)(C)C")','molecule("C1CC")','molecule("[NH4+]")','molecule("C()")','insaturation("CH8")',"solubilite(0,[1,1])","gibbs(1,1,0)","cinetique_ordre(1,1,1,3)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+14
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
