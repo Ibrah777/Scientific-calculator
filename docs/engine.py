@@ -952,7 +952,147 @@ def primitive_fr(expr,x):
         return result(value,["Intégration symbolique ; ajouter une constante si une primitive explicite a été trouvée."])
 
 
+
+# Algèbre et analyse avancées. Les calculs restent exacts quand SymPy le permet.
+def univariate(expr,x):
+    if not isinstance(x,s.Symbol) or not isinstance(expr,s.Expr) or expr.free_symbols-{x}:
+        raise ValueError("Expression à une seule variable symbolique.")
+    # Les hypothèses réelles sont locales : les autres modules conservent leurs symboles.
+    t=s.Dummy("x",real=True)
+    return expr.subs(x,t),t
+
+def inegalite(lhs,op,rhs,x):
+    f,t=univariate(lhs-rhs,x)
+    operators={"<":s.Lt,"<=":s.Le,">":s.Gt,">=":s.Ge,"!=":s.Ne}
+    if op not in operators: raise ValueError("Opérateur : <, <=, >, >= ou !=.")
+    relation=operators[op](f,0)
+    if relation==s.true: sol=s.S.Reals
+    elif relation==s.false: sol=s.EmptySet
+    else: sol=s.solve_univariate_inequality(relation,t,relational=False)
+    return result(sol,[f"Ramener les termes : {lhs-rhs} {op} 0.","Résoudre sur les réels avec SymPy.","Les restrictions supprimées par simplification de la saisie doivent être vérifiées séparément."])
+
+def domaine(expr,x):
+    f,t=univariate(expr,x)
+    dom=s.calculus.util.continuous_domain(f,t,s.S.Reals)
+    return result(dom,["Domaine réel de continuité de l'expression interprétée.","Pour conserver les exclusions d'une fraction simplifiable, utiliser domaine_fraction(num,den,x)."])
+
+def domaine_fraction(num,den,x):
+    a,t=univariate(num,x);b=den.subs(x,t)
+    if not isinstance(den,s.Expr) or den.free_symbols-{x} or b==0: raise ValueError("Dénominateur non nul attendu.")
+    domain=s.Intersection(s.calculus.util.continuous_domain(a,t,s.S.Reals),s.calculus.util.continuous_domain(b,t,s.S.Reals))
+    excluded=s.solveset(b,t,domain=s.S.Reals)
+    return result(domain-excluded,["Déterminer les domaines du numérateur et du dénominateur.","Exclure les zéros du dénominateur avant simplification : "+str(excluded)+"."])
+
+def complexe(z):
+    if not isinstance(z,s.Expr) or z.free_symbols or z.is_finite is not True: raise ValueError("Nombre complexe fini sans variable.")
+    a,b=s.simplify(s.re(z)),s.simplify(s.im(z));r=s.simplify(s.Abs(z))
+    out=result(z,["Forme algébrique : a + ib.","Module : √(a² + b²).","Argument principal dans ]−π,π], non défini si z = 0."])
+    out["table"]={"headers":["Grandeur","Valeur exacte"],"rows":[["Partie réelle",str(a)],["Partie imaginaire",str(b)],["Module",str(r)],["Argument (rad)",str(s.arg(z)) if z!=0 else "Non défini"],["Conjugué",str(s.conjugate(z))],["Forme polaire",str(r)+" × exp(i × "+str(s.arg(z))+")" if z!=0 else "0"]]}
+    return out
+
+def racines_complexes(z,n):
+    if not isinstance(z,s.Expr) or z.free_symbols or z.is_finite is not True or n.is_Integer is not True or not 1<=n<=20: raise ValueError("Nombre complexe fini et degré entier de 1 à 20.")
+    if z==0:return result(s.FiniteSet(0),["Seule racine de zéro : zéro."])
+    roots=[s.simplify(s.Abs(z)**(1/n)*s.exp(s.I*(s.arg(z)+2*s.pi*k)/n)) for k in range(int(n))]
+    return result(s.FiniteSet(*roots),["Formule de Moivre : r^(1/n) exp(i(θ+2kπ)/n).",f"k de 0 à {n-1}."])
+
+def division_poly(a,b,x):
+    a0,t=univariate(a,x)
+    if not isinstance(b,s.Expr) or b.free_symbols-{x} or b==0: raise ValueError("Diviseur polynomial non nul.")
+    p,q=s.Poly(a0,t),s.Poly(b.subs(x,t),t)
+    if max(p.degree(),q.degree())>100: raise ValueError("Degré maximal 100.")
+    quo,rem=s.div(p,q)
+    u,v=quo.as_expr().subs(t,x),rem.as_expr().subs(t,x)
+    out=result(u,["Division euclidienne A = BQ + R.",f"Reste : {v}.",f"Contrôle A − BQ − R = {s.simplify(a-b*u-v)}."])
+    out["table"]={"headers":["Quotient","Reste"],"rows":[[str(u),str(v)]]}
+    return out
+
+def fractions_partielles(f,x):
+    a,t=univariate(f,x)
+    if not a.is_rational_function(t): raise ValueError("Fraction rationnelle attendue.")
+    value=s.apart(a,t).subs(t,x)
+    return result(value,["Décomposition en éléments simples sur le corps des coefficients.","Contrôle de la différence : "+str(s.simplify(f-value))+". Les exclusions initiales restent à vérifier."])
+
+def poly_racines(f,x):
+    a,t=univariate(f,x);p=s.Poly(a,t)
+    if p.is_zero or p.degree()>12: raise ValueError("Polynôme non nul de degré au plus 12.")
+    roots=p.all_roots(multiple=False)
+    out=result(s.FiniteSet(*(r for r,m in roots)),["Racines complexes exactes, avec RootOf si nécessaire.","La multiplicité totale est égale au degré."])
+    out["table"]={"headers":["Racine","Multiplicité","Approximation"],"rows":[[str(r),str(m),str(s.N(r,8))] for r,m in roots]}
+    return out
+
+def matrice_bornee(a,square=False):
+    if isinstance(a,list):
+        if not a or not all(isinstance(row,list) for row in a) or not a[0] or len(a)>6 or len(a[0])>6 or any(len(row)!=len(a[0]) for row in a): raise ValueError("Matrice rectangulaire de taille maximale 6 × 6.")
+        a=s.Matrix(a)
+    if not isinstance(a,s.MatrixBase) or not 1<=a.rows<=6 or not 1<=a.cols<=6 or (square and a.rows!=a.cols): raise ValueError("Matrice compatible de taille maximale 6 × 6.")
+    return a
+
+def rang(a):
+    a=matrice_bornee(a);r,p=a.rref()
+    return result(len(p),["Rang = nombre de pivots de la forme échelonnée réduite.", "Matrice réduite : "+str(r)])
+
+def echelon(a):
+    a=matrice_bornee(a);r,p=a.rref()
+    return result(r,["Élimination de Gauss-Jordan.","Colonnes pivots (numérotation à partir de 1) : "+str([i+1 for i in p])])
+
+def valeurs_propres(a):
+    a=matrice_bornee(a,True)
+    if a.rows>4 or any(v.free_symbols for v in a): raise ValueError("Matrice numérique carrée de taille maximale 4 × 4.")
+    values=a.eigenvals()
+    out=result(s.FiniteSet(*values),["Les valeurs propres sont les racines du polynôme caractéristique.","Les multiplicités algébriques sont indiquées dans le tableau."])
+    out["table"]={"headers":["Valeur propre","Multiplicité"],"rows":[[str(v),str(m)] for v,m in values.items()]}
+    return out
+
+def diagonalisation(a):
+    a=matrice_bornee(a,True)
+    if a.rows>4 or any(v.free_symbols for v in a): raise ValueError("Matrice numérique carrée de taille maximale 4 × 4.")
+    if not a.is_diagonalizable(): return result("Non diagonalisable sur les complexes",["Il n'existe pas de base complète de vecteurs propres."])
+    p,d=a.diagonalize()
+    residual=(a*p-p*d).applyfunc(s.simplify)
+    out=result(d,["A = PDP⁻¹, sur les complexes.","P = "+str(p),"Contrôle AP − PD = "+str(residual)])
+    out["table"]={"headers":["Matrice","Valeur"],"rows":[["P",str(p)],["D",str(d)]]}
+    return out
+
+def serie_infinie(f,k,start):
+    if not isinstance(k,s.Symbol) or not isinstance(f,s.Expr) or f.free_symbols-{k} or start.is_Integer is not True: raise ValueError("Série à indice entier et sans autre paramètre.")
+    total=s.Sum(f,(k,start,s.oo))
+    try: conv=total.is_convergent()
+    except (NotImplementedError,ValueError): conv=None
+    if conv is None:return result("Convergence indéterminée",["SymPy n'a pas établi la convergence."])
+    if conv==s.false:return result("Divergente",["Le critère symbolique n'établit pas de somme finie."])
+    return result(total.doit(),["Série convergente selon le test symbolique de SymPy.","Somme exacte lorsqu'une forme fermée est trouvée."])
+
+def variations(num,den,x):
+    a,t=univariate(num,x)
+    if not isinstance(den,s.Expr) or den.free_symbols-{x}: raise ValueError("Dénominateur polynomial attendu.")
+    b=den.subs(x,t)
+    p,q=s.Poly(a,t),s.Poly(b,t)
+    if q.is_zero or max(p.degree(),q.degree())>8 or any(c.is_Rational is not True for c in p.all_coeffs()+q.all_coeffs()): raise ValueError("Fraction de polynômes à coefficients rationnels, degré maximal 8, dénominateur non nul.")
+    f=s.cancel(a/b);d=s.factor(s.diff(f,t));dp=s.fraction(d)[0]
+    poles=q.real_roots()
+    critical=[] if d==0 else s.Poly(dp,t).real_roots()
+    critical=[v for v in critical if all(v!=z for z in poles)]
+    cuts=sorted(set(poles+critical),key=lambda v:v.evalf(40))
+    bounds=[-s.oo]+cuts+[s.oo]
+    rows=[]
+    def limit_text(v,direction):
+        return str(s.limit(f,t,v,dir=direction))
+    for l,r in zip(bounds,bounds[1:]):
+        sample=(r-1 if l==-s.oo else l+1 if r==s.oo else (l+r)/2) if not (l==-s.oo and r==s.oo) else s.S.Zero
+        sign=s.sign(d.subs(t,sample))
+        trend={s.S.One:"Croissante",s.S.NegativeOne:"Décroissante",s.S.Zero:"Constante"}.get(sign,"Signe indéterminé")
+        rows.append([f"]{l}, {r}[",str(sign),trend,limit_text(l,"+"),limit_text(r,"-")])
+    out=result(d.subs(t,x),["Étude de la fraction num/den sur les réels.","Exclusions du dénominateur d'origine : "+str(s.FiniteSet(*poles))+".","Les intervalles sont séparés aux zéros de la dérivée et aux points exclus.","Les limites sont calculées sur chaque intervalle ouvert."])
+    out["table"]={"headers":["Intervalle","Signe de f′","Variation","Limite à gauche","Limite à droite"],"rows":rows}
+    return out
+
+
 FUNCTIONS={
+    "inegalite":inegalite,"domaine":domaine,"domaine_fraction":domaine_fraction,"complexe":complexe,
+    "racines_complexes":racines_complexes,"division_poly":division_poly,"fractions_partielles":fractions_partielles,
+    "poly_racines":poly_racines,"rang":rang,"echelon":echelon,"valeurs_propres":valeurs_propres,
+    "diagonalisation":diagonalisation,"serie_infinie":serie_infinie,"variations":variations,
     "resoudre_reel":resoudre_reel,"derive_fr":derive_fr,"primitive_fr":primitive_fr,
     "resoudre":resoudre_poly,"deriver_detail":deriver_detail,"primitive_detail":primitive_detail,
     "systeme_detail":systeme_detail,"verifier":verifier,"formule":formule,
@@ -991,6 +1131,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "inegalite":{1},
     "masse":{0},"equilibre":{0},"element":{0},"composition":{0},"avancement_chimie":{0},
     "convertir":{1,2},"dimension":{0},"resistances":{1},"adn":{0},"croisement":{0,1},
     "transcription":{0,1},"traduction":{0},"mutations":{0,1},"formule":{0,1}
@@ -1316,8 +1457,31 @@ def selftest():
     assert calculate('masse("H2O")')["unit"]=="g/mol"
     for invalid in ["factorial(1000000000)","approx(pi,1000000000)","product(k,k,1,1000000000)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    advanced={
+        'inegalite(x^2,"<",4,x)':"Interval.open(-2, 2)",
+        "domaine(sqrt(x-1),x)":"Interval(1, oo)",
+        "domaine_fraction(x-1,x-1,x)":"Union(Interval.open(-oo, 1), Interval.open(1, oo))",
+        "rang([[1,2],[2,4]])":"1",
+        "echelon([[1,2],[2,4]])":"Matrix([[1, 2], [0, 0]])",
+        "valeurs_propres([[2,0],[0,3]])":"{2, 3}",
+        "division_poly(x^2-1,x-1,x)":"x + 1",
+        "racines_complexes(0,3)":"{0}",
+        "serie_infinie(1/2^k,k,1)":"1",
+        "serie_infinie(1/k,k,1)":"Divergente"
+    }
+    for expression,expected in advanced.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected,(expression,actual,expected)
+    assert calculate("complexe(3+4*I)")["table"]["rows"][2]==["Module","5"]
+    assert calculate("poly_racines((x-1)^2*(x+2),x)")["table"]["rows"][1][1]=="2"
+    assert s.simplify(parse(calculate("fractions_partielles(1/(x*(x+1)),x)")["text"])-1/(s.Symbol("x")*(s.Symbol("x")+1)))==0
+    assert calculate("diagonalisation([[1,1],[0,1]])")["text"]=="Non diagonalisable sur les complexes"
+    assert [r[2] for r in calculate("variations(x^2,1,x)")["table"]["rows"]]==["Décroissante","Croissante"]
+    assert len(calculate("variations(x-1,x-1,x)")["table"]["rows"])==2
+    for invalid in ['inegalite(x,"=",1,x)',"domaine_fraction(x,0,x)","rang([[1,2],[3]])","racines_complexes(1,0)","variations(sin(x),1,x)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
