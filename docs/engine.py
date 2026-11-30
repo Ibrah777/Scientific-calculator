@@ -2404,8 +2404,11 @@ def problem_solve(target,known):
     # Contrôler les relations entièrement renseignées, puis la cible.
     for dest,deps,formula,fn in PROBLEM_RULES:
         if dest in known and all(dep in known for dep in deps):
-            value=s.simplify(fn(*(known[dep] for dep in deps)))
-            if value.is_finite is not True or s.simplify(value-known[dest])!=0:raise ValueError("Données incompatibles avec "+formula+".")
+            # Une relation inverse peut être indéterminée (0/0) alors que la relation directe est satisfaite.
+            try:value=s.simplify(fn(*(known[dep] for dep in deps)))
+            except ZeroDivisionError:continue
+            if value.is_finite is not True:continue
+            if s.simplify(value-known[dest])!=0:raise ValueError("Données incompatibles avec "+formula+".")
     answer=derive(target,set(),0)
     if answer is None:
         alternatives=[" + ".join(dep for dep in deps if dep not in known) for dest,deps,_,_ in PROBLEM_RULES if dest==target]
@@ -2443,9 +2446,12 @@ def probleme(text):
     steps=["Identifier l'inconnue : "+target+".","Convertir chaque donnée vers l'unité utilisée par sa relation."]
     for key,formula,deps,vals,answer in chain:
         steps.append(formula+" ; "+", ".join(f"{d} = {v} {PROBLEM_FIELDS[d][0]}" for d,v in zip(deps,vals))+f" ; {key} = {answer} {PROBLEM_FIELDS[key][0]}.")
+    used={dep for _,_,deps,_,_ in chain for dep in deps}
+    unused=[k for k in known if k not in used]
+    if unused:steps.append("Données non utilisées dans la chaîne retenue : "+", ".join(unused)+".")
     if output_unit!=target_unit:steps.append(f"Convertir {value} {target_unit} en {output_unit} : {final}.")
     steps.append("Modèle scolaire : vitesse moyenne, forces et grandeurs scalaires, circuit continu idéal, hypothèses des formules indiquées. Vérifier la pertinence du modèle.")
-    out=lesson(final,steps,["Repérer les données et leurs dimensions.","Chercher une relation reliant l'inconnue aux données disponibles."],["Dimensions des données et de l'unité demandée vérifiées.","Les relations entièrement renseignées ont été contrôlées."],output_unit)
+    out=lesson(final,steps,["Repérer les données et leurs dimensions.","Chercher une relation reliant l'inconnue aux données disponibles."],["Dimensions des données et de l'unité demandée vérifiées.","Les relations entièrement renseignées et définies ont été contrôlées."],output_unit)
     out["table"]={"headers":["Donnée identifiée","Saisie","Valeur utilisée"],"rows":rows}
     out["interpreted"]="Solveur d'énoncés : "+target+" ; "+" → ".join(k for k,_,_,_,_ in chain)
     return out
