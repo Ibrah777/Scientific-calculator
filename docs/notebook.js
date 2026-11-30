@@ -66,7 +66,7 @@ function run(through=null){
  worker.onerror=e=>stop(e.message||"Erreur du moteur");
  worker.onmessage=({data})=>{if(data.type==="ready"){clearTimeout(timer);next()}else if(data.type==="fatal")stop(data.error)};
 }
-function addProject(p){if(projects.length>=20){status("20 notebooks maximum : exporte puis supprime un projet");return false}projects.push(p);active=p;results=Object.create(null);$("nbFilter").value="Toutes";persist();render();return true}
+function addProject(p){if(running)return false;if(projects.length>=20){status("20 notebooks maximum : exporte puis supprime un projet");return false}projects.push(p);active=p;results=Object.create(null);$("nbFilter").value="Toutes";persist();render();return true}
 function download(text,name,type){const url=URL.createObjectURL(new Blob([text],{type})),a=el("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function filename(){return active.title.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,"-").slice(0,80)||"notebook"}
 for(const v of ["Toutes",...M.subjects]){const o=el("option",v);o.value=v;$("nbFilter").append(o)}
@@ -75,13 +75,13 @@ $("nbFilter").onchange=library;
 $("nbTitle").oninput=()=>{active.title=$("nbTitle").value.trim()||"Sans titre";changed(false);library()};
 $("nbSubject").onchange=()=>{active.subject=$("nbSubject").value;changed(false);library()};
 $("nbNew").onclick=()=>addProject(M.project());
-$("nbTemplate").onclick=()=>{const p=M.project("Énergie électrique","Physique");p.cells=[M.cell("text","Diviseur résistif : calculer le courant, la puissance puis l’énergie. Hypothèse : courant continu, résistance idéale."),M.cell("calc","U := 12"),M.cell("calc","R := 6"),M.cell("calc","courant := U/R"),M.cell("calc","puissance := U*courant"),M.cell("calc","puissance*120"),M.cell("calc","plot(puissance*x,x,0,120)")];addProject(p)};
+$("nbTemplate").onclick=()=>{const p=M.project("Énergie électrique","Physique");p.cells=[M.cell("text","Résistance seule : calculer le courant, la puissance puis l’énergie. Hypothèse : courant continu, résistance idéale."),M.cell("calc","U := 12"),M.cell("calc","R := 6"),M.cell("calc","courant := U/R"),M.cell("calc","puissance := U*courant"),M.cell("calc","puissance*120"),M.cell("calc","plot(puissance*x,x,0,120)")];addProject(p)};
 $("nbDelete").onclick=()=>{if(!confirm("Supprimer ce notebook local ?"))return;projects=projects.filter(p=>p!==active);if(!projects.length)projects.push(M.project());active=projects[0];results=Object.create(null);persist();render()};
 for(const [id,type] of [["nbAddText","text"],["nbAddCalc","calc"]])$(id).onclick=()=>{if(active.cells.length>=60){status("60 cellules maximum");return}active.cells.push(M.cell(type));changed();render()};
 $("nbRun").onclick=()=>run();$("nbCancel").onclick=()=>stop();$("nbSave").onclick=()=>{if(persist())status("Notebook enregistré localement")};
 $("nbExport").onclick=()=>download(JSON.stringify(active,null,2),filename()+".json","application/json");
 $("nbReport").onclick=()=>download(M.report(active,results),filename()+".txt","text/plain;charset=utf-8");
-$("nbImport").onchange=async()=>{const file=$("nbImport").files[0];if(!file)return;try{if(file.size>700000)throw Error("Fichier trop volumineux");const p=M.importText(await file.text());addProject(p)}catch(e){status("Import : "+e.message)}finally{$("nbImport").value=""}};
+$("nbImport").onchange=async()=>{const file=$("nbImport").files[0];if(!file)return;try{if(file.size>700000)throw Error("Fichier trop volumineux");const p=M.importText(await file.text());if(running)throw Error("Arrête le calcul avant l’import.");addProject(p)}catch(e){status("Import : "+e.message)}finally{$("nbImport").value=""}};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 render();
 })();
