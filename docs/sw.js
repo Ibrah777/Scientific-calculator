@@ -1,15 +1,26 @@
-const CACHE="scientifique-0.9";
-const ASSETS=["./","index.html","style.css","app.js","graph.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js"];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
-self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith("scientifique-")&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
+const CACHE="scientifique-shell-1.0-rc.1";
+const PY_CACHE="scientifique-python-0.27.7";
+const CDN="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+const ASSETS=["./","index.html","style.css","app.js","graph.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js","guide.html","pwa.js"];
+self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))));
+self.addEventListener("message",event=>{if(event.data?.type==="SKIP_WAITING")self.skipWaiting()});
+self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith("scientifique-")&&key!==CACHE&&key!==PY_CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{
-  const url=new URL(event.request.url);
-  if(event.request.method!=="GET"||!(url.origin===self.location.origin||url.href.startsWith("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/")))return;
+  const url=new URL(event.request.url),python=url.href.startsWith(CDN),local=url.href.startsWith(self.registration.scope);
+  if(event.request.method!=="GET"||(!python&&!local))return;
   event.respondWith((async()=>{
-    const cache=await caches.open(CACHE),cached=await cache.match(event.request);
+    const cache=await caches.open(python?PY_CACHE:CACHE),cached=await cache.match(event.request);
     if(cached)return cached;
-    const response=await fetch(event.request);
-    if(response.ok||response.type==="opaque"){try{await cache.put(event.request,response.clone())}catch{}}
-    return response;
+    try{
+      const response=await fetch(event.request);
+      if(response.ok||response.type==="opaque"){try{await cache.put(event.request,response.clone())}catch{}}
+      return response;
+    }catch(error){
+      if(event.request.mode==="navigate"&&local){
+        const fallback=await cache.match(new URL("index.html",self.registration.scope));
+        if(fallback)return fallback;
+      }
+      throw error;
+    }
   })());
 });
