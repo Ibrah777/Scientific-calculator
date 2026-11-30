@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.9 Alpha
+# Calculatrice scientifique — 2.0 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -368,3 +368,9 @@ Exemples :
 Catalogue des grandeurs : masse, vitesse, acceleration, force, poids, gravite, distance, duree, energie cinetique, tension, resistance, intensite, puissance, energie electrique, quantite de matiere, volume, concentration, masse molaire, masse solute, frequence, longueur d'onde, masse volumique, volume objet, chaleur, capacite thermique massique, variation de temperature. Les accents sont facultatifs. Les unités restent sensibles à la casse. Les données nommées issues de la NASA et du moteur de masse molaire sont des valeurs nominales, pas des mesures exactes.
 
 Les formulations libres sont reconnues seulement par des gabarits explicites. Le solveur n'est ni un LLM, ni un moteur de compréhension universelle, ni un outil de validation de dimensionnement professionnel. Il ne garantit pas de découvrir toutes les contradictions indirectes, ne traite pas les incertitudes automatiquement, et ne doit pas être utilisé pour des modèles non couverts. Les tests Python complets restent un prérequis à la stabilisation.
+
+## Notebooks scientifiques (2.0 Alpha)
+
+Ouvrir [notebook.html](notebook.html). Créer un notebook, choisir sa discipline et ajouter des cellules texte ou calcul. Exemple : `a := 1/3`, puis `a*3`, ou `plot(a*x^2,x,-3,3)`. Affectations scalaires finies uniquement, 40 variables maximum ; les noms de constantes et fonctions sont réservés. Les phrases françaises restent indépendantes des variables. L'exécution rejoue toutes les cellules précédentes dans un worker isolé, puis s'arrête à la première erreur ; les résultats obsolètes sont effacés lors de l'édition. Tracés 2D statiques, tableaux, LaTeX en source, étapes et schémas moléculaires ; les surfaces 3D restent dans la calculatrice.
+
+20 notebooks maximum, 60 cellules par notebook, 500 caractères par calcul et 10 000 par note, avec limites supplémentaires du stockage navigateur. Autosauvegarde locale ; export/import JSON version 1 (sans résultats, sans exécution automatique), rapport TXT des résultats affichés. Pas de synchronisation cloud, collaboration, exécution Python arbitraire, rendu Markdown ou export PDF. Les données restent sur l'appareil sauf export explicite ; Pyodide/SymPy sont téléchargés au premier chargement. Tester le mode hors connexion sur l'appareil. La validation Python complète et les essais navigateur restent nécessaires avant une version stable.
