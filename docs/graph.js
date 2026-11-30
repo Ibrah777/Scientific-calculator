@@ -10,15 +10,17 @@ const Graph=(()=>{
     clear();
     const curves=result.curves||(result.points?[{label:result.text,points:result.points}]:[]);
     if(!curves.length&&!result.surface)return;
-    data={curves,mesh:result.surface,markers:result.markers||[],animated:!!result.animation};
+    data={curves,mesh:result.surface,markers:result.markers||[],scatter:result.scatter||[],animated:!!result.animation};
     canvas.hidden=false;controls.hidden=false;az=.65;el=.7;progress=1;
     document.getElementById("replay").hidden=!data.animated;
     if(!data.mesh){
-      const xs=curves.flatMap(c=>c.points.map(p=>p[0])).filter(Number.isFinite),ys=curves.flatMap(c=>c.points.map(p=>p[1])).filter(Number.isFinite);
+      const all=curves.flatMap(c=>c.points).concat(data.scatter,data.markers);
+      const xs=all.map(p=>p[0]).filter(Number.isFinite),ys=all.map(p=>p[1]).filter(Number.isFinite);
       let xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=ys.length?Math.min(...ys):-1,ymax=ys.length?Math.max(...ys):1;
       if(xmin===xmax){xmin-=1;xmax+=1}if(ymin===ymax){ymin-=1;ymax+=1}
       const dy=(ymax-ymin)*.07;initial={xmin,xmax,ymin:ymin-dy,ymax:ymax+dy};view={...initial};
       curves.forEach((c,i)=>{const label=document.createElement("span");label.textContent="● "+c.label;label.style.color=palette[i%palette.length];legend.append(label)});
+      if(data.scatter.length){const label=document.createElement("span");label.textContent="● Observations";label.style.color="#f7a963";legend.append(label)}
     }else{legend.textContent="Surface 3D · glisser pour tourner · axes normalisés";view={scale:1}}
     render();if(data.animated)replay();
   }
@@ -33,6 +35,7 @@ const Graph=(()=>{
     ctx.strokeStyle="#7e8eaa";ctx.beginPath();if(xmin<=0&&xmax>=0){ctx.moveTo(X(0),p);ctx.lineTo(X(0),h-p)}if(ymin<=0&&ymax>=0){ctx.moveTo(p,Y(0));ctx.lineTo(w-p,Y(0))}ctx.stroke();
     data.curves.forEach((c,i)=>{ctx.strokeStyle=palette[i%palette.length];ctx.lineWidth=2;ctx.beginPath();let last=null;
       for(const [x,y] of c.points){if(!Number.isFinite(y)){last=null;continue}if(last===null||Math.abs(Y(y)-Y(last))>h*.65)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));last=y}ctx.stroke()});
+    ctx.fillStyle="#f7a963";for(const [x,y] of data.scatter){if(!Number.isFinite(x)||!Number.isFinite(y))continue;ctx.beginPath();ctx.arc(X(x),Y(y),4,0,Math.PI*2);ctx.fill()}
     const marks=[...data.markers];if(data.animated){const pts=data.curves[0].points;marks.push(pts[Math.round(progress*(pts.length-1))])}
     ctx.fillStyle="#fff";for(const [x,y] of marks){ctx.beginPath();ctx.arc(X(x),Y(y),5,0,Math.PI*2);ctx.fill()}ctx.restore();
     for(const [x,y] of data.markers){if(x>=xmin&&x<=xmax&&y>=ymin&&y<=ymax){ctx.fillStyle="#fff";ctx.fillText("("+x.toPrecision(4)+", "+y.toPrecision(4)+")",X(x)+8,Y(y)-8)}}
