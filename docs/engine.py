@@ -1446,7 +1446,194 @@ def inverse_fourier(expr,k,x):
     return result(s.inverse_fourier_transform(expr,k,x),["Convention inverse : ∫ F(k)e^(2πikx)dk sur ℝ."])
 
 
+
+# Géométrie euclidienne : coordonnées numériques réelles, calcul exact si possible.
+def geo_vec(values,n=None):
+    if not isinstance(values,list) or len(values) not in (2,3) or (n is not None and len(values)!=n):
+        raise ValueError("Vecteur ou point de dimension 2 ou 3, dimensions compatibles.")
+    return s.Matrix([real(v,"coordonnée") for v in values])
+
+def geo_pair(a,b):
+    u=geo_vec(a);return u,geo_vec(b,u.rows)
+
+def geo_nonzero(v):
+    if v.dot(v)==0:raise ValueError("Vecteur nul non autorisé.")
+    return v
+
+def geo_points(points):
+    import math
+    out=[[float(v) for v in p] for p in points]
+    if any(not math.isfinite(v) or abs(v)>1e12 for p in out for v in p):raise ValueError("Coordonnées hors limites pour le graphique.")
+    return out
+
+def geo_plot(out,curves,markers=()):
+    # Les résultats exacts sont disponibles même si le dessin est trop grand.
+    try:
+        out["curves"]=[{"label":name,"points":geo_points(pts)} for name,pts in curves]
+        out["markers"]=geo_points(markers)
+        out["equalAxes"]=True
+    except (ValueError,OverflowError,TypeError):
+        out.pop("curves",None);out.pop("markers",None)
+        out["steps"].append("Dessin indisponible : coordonnées hors limites.")
+    return out
+
+def produit_scalaire(a,b):
+    u,v=geo_pair(a,b)
+    return result(s.simplify(u.dot(v)),["u·v = somme des produits des coordonnées correspondantes."])
+
+def produit_vectoriel(a,b):
+    u,v=geo_vec(a,3),geo_vec(b,3)
+    return result(u.cross(v).applyfunc(s.simplify),["Produit vectoriel orienté en dimension 3."])
+
+def produit_mixte(a,b,c0):
+    u,v,w=geo_vec(a,3),geo_vec(b,3),geo_vec(c0,3)
+    return result(s.simplify(u.dot(v.cross(w))),["u·(v×w) : volume orienté ; sa valeur absolue donne le volume du parallélépipède."])
+
+def distance_points(a,b):
+    u,v=geo_pair(a,b);d=v-u
+    out=result(s.simplify(s.sqrt(d.dot(d))),["Distance euclidienne : norme de B−A."])
+    if u.rows==2:geo_plot(out,[("Segment AB",[u,v])],[u,v])
+    return out
+
+def angle_vecteurs(a,b):
+    u,v=geo_pair(a,b);geo_nonzero(u);geo_nonzero(v)
+    cosine=s.simplify(u.dot(v)/s.sqrt(u.dot(u)*v.dot(v)))
+    angle=s.acos(cosine)
+    return result(angle,["θ = arccos((u·v)/(||u|| ||v||)), angle non orienté.",f"En degrés : {s.N(angle*180/s.pi,10)}."],"rad")
+
+def projection(a,b):
+    u,v=geo_pair(a,b);geo_nonzero(v)
+    w=(u.dot(v)/v.dot(v)*v).applyfunc(s.simplify)
+    out=result(w,["Projection orthogonale de u sur la direction v : (u·v)/(v·v) v.","Contrôle : (u−projection)·v = "+str(s.simplify((u-w).dot(v)))+"."])
+    if u.rows==2:geo_plot(out,[("u",[[0,0],u]),("Projection",[[0,0],w]),("Composante orthogonale",[w,u])],[u,w])
+    return out
+
+def droite_intersection(a,u,b,v):
+    p,d=geo_pair(a,u);q,e=geo_pair(b,v)
+    if p.rows!=q.rows:raise ValueError("Dimensions incompatibles.")
+    geo_nonzero(d);geo_nonzero(e)
+    mat=d.row_join(-e);rhs=q-p
+    rank=mat.rank();aug=mat.row_join(rhs).rank()
+    if aug>rank:return result("Aucune intersection",["Droites parallèles distinctes ou gauches."])
+    if rank<2:return result("Droites confondues",["Une infinité de points communs."])
+    params=mat.gauss_jordan_solve(rhs)[0];point=(p+params[0]*d).applyfunc(s.simplify)
+    out=result(point,["Résoudre A + λu = B + μv.",f"Paramètres λ = {params[0]}, μ = {params[1]}."])
+    if p.rows==2:
+        geo_plot(out,[("Droite 1 (portion)",[point-2*d,point+2*d]),("Droite 2 (portion)",[point-2*e,point+2*e])],[point])
+    return out
+
+def plan_droite(a,u,b,n):
+    p,d,q,normal=[geo_vec(v,3) for v in (a,u,b,n)]
+    geo_nonzero(d);geo_nonzero(normal)
+    den=normal.dot(d);num=normal.dot(q-p)
+    if den==0:return result("Droite contenue dans le plan" if num==0 else "Aucune intersection",["Tester n·u et n·(B−A)."])
+    t=s.simplify(num/den)
+    return result((p+t*d).applyfunc(s.simplify),["Plan défini par n·(X−B)=0.",f"Paramètre de la droite : {t}."])
+
+def plans_intersection(a,n,b,m):
+    p,u,q,v=[geo_vec(w,3) for w in (a,n,b,m)]
+    geo_nonzero(u);geo_nonzero(v)
+    direction=u.cross(v);rhs=s.Matrix([u.dot(p),v.dot(q)])
+    mat=s.Matrix([list(u),list(v)])
+    if direction.dot(direction)==0:
+        return result("Plans confondus" if mat.rank()==mat.row_join(rhs).rank() else "Plans parallèles distincts",["Les normales sont colinéaires."])
+    # Point de norme minimale sur la droite : orthogonal à sa direction.
+    point=mat.col_join(direction.T).inv()*rhs.col_join(s.zeros(1,1))
+    out=result(point,["Intersection : droite P + λd ; d = n₁×n₂.","P choisi orthogonal à d.","Contrôle des deux équations : "+str(mat*point-rhs)])
+    out["table"]={"headers":["Élément","Coordonnées"],"rows":[["Point P",str(list(point))],["Direction d",str(list(direction))]]}
+    return out
+
+def distance_plan(a,b,n):
+    p,q,u=[geo_vec(v,3) for v in (a,b,n)];geo_nonzero(u)
+    return result(s.simplify(abs(u.dot(p-q))/s.sqrt(u.dot(u))),["Distance au plan : |n·(A−B)| / ||n||."])
+
+def distance_droite(a,b,u):
+    p,q=geo_pair(a,b);v=geo_nonzero(geo_vec(u,p.rows))
+    w=q+(p-q).dot(v)/v.dot(v)*v
+    out=result(s.simplify(s.sqrt((p-w).dot(p-w))),["Projeter A orthogonalement sur la droite B + λu, puis mesurer la distance."])
+    if p.rows==2:geo_plot(out,[("Droite (portion)",[w-2*v,w+2*v]),("Distance",[p,w])],[p,w])
+    return out
+
+def cercle(center,r):
+    a=geo_vec(center,2);positive(r,"rayon");real(r,"rayon")
+    x,y=s.symbols("x y");eq=s.Eq((x-a[0])**2+(y-a[1])**2,r*r)
+    out=result(eq,["Équation cartésienne du cercle.",f"Aire : {s.pi*r*r}.",f"Périmètre : {2*s.pi*r}."])
+    import math
+    try:
+        cx,cy=map(float,a);rr=float(r)
+        geo_plot(out,[("Cercle",[[cx+rr*math.cos(2*math.pi*i/240),cy+rr*math.sin(2*math.pi*i/240)] for i in range(241)])],[a])
+    except (ValueError,OverflowError):pass
+    return out
+
+def sphere(center,r):
+    a=geo_vec(center,3);positive(r,"rayon");real(r,"rayon")
+    x,y,z=s.symbols("x y z")
+    return result(s.Eq(sum((v-u)**2 for v,u in zip((x,y,z),a)),r*r),["Équation cartésienne de la sphère.",f"Aire : {4*s.pi*r*r}.",f"Volume de la boule : {4*s.pi*r**3/3}."])
+
+def conique(kind,center,a,b):
+    p=geo_vec(center,2);positive(a,"demi-axe ou paramètre");real(a,"a");real(b,"b")
+    x,y=s.symbols("x y");X,Y=x-p[0],y-p[1]
+    if kind=="ellipse":
+        positive(b,"demi-axe b");eq=s.Eq(X**2/a**2+Y**2/b**2,1)
+    elif kind=="hyperbole":
+        positive(b,"demi-axe b");eq=s.Eq(X**2/a**2-Y**2/b**2,1)
+    elif kind=="parabole":
+        if b!=0:raise ValueError("Parabole : utiliser b=0 ; y−cy=(x−cx)²/(4a).")
+        eq=s.Eq(Y,X**2/(4*a))
+    else:raise ValueError("Type : ellipse, hyperbole ou parabole.")
+    out=result(eq,["Conique à axes parallèles aux axes cartésiens ; parabole ouverte vers +y."])
+    import math
+    try:
+        cx,cy=map(float,p);aa,bb=float(a),float(b)
+        if kind=="ellipse":curves=[("Ellipse",[[cx+aa*math.cos(2*math.pi*i/240),cy+bb*math.sin(2*math.pi*i/240)] for i in range(241)])]
+        elif kind=="hyperbole":curves=[("Branche "+str(sign),[[cx+sign*aa*math.cosh(t),cy+bb*math.sinh(t)] for i in range(241) for t in [-2+i/60]]) for sign in (-1,1)]
+        else:curves=[("Parabole",[[cx+t,cy+t*t/(4*aa)] for i in range(241) for t in [aa*(-4+i/30)]])]
+        geo_plot(out,curves)
+    except (ValueError,OverflowError):pass
+    return out
+
+def rotation2d(point,angle,center=None):
+    p=geo_vec(point,2);o=geo_vec(center,2) if center is not None else s.zeros(2,1);real(angle,"angle")
+    m=s.Matrix([[s.cos(angle),-s.sin(angle)],[s.sin(angle),s.cos(angle)]])
+    q=(o+m*(p-o)).applyfunc(s.simplify)
+    return geo_plot(result(q,["Rotation plane directe (sens trigonométrique), angle en radians."]),[("Avant",[o,p]),("Après",[o,q])],[o,p,q])
+
+def translation(point,v):
+    p,u=geo_pair(point,v);q=(p+u).applyfunc(s.simplify)
+    out=result(q,["Translation : P′ = P + v."])
+    if p.rows==2:geo_plot(out,[("Translation",[p,q])],[p,q])
+    return out
+
+def coordonnees(point,source,target):
+    # Convention sphérique : r, azimut θ, colatitude φ depuis +z.
+    sizes={"cartesien":None,"polaire":2,"cylindrique":3,"spherique":3}
+    if source not in sizes or target not in sizes:raise ValueError("Systèmes : cartesien, polaire, cylindrique, spherique.")
+    p=geo_vec(point,sizes[source]);dim=p.rows
+    if sizes[target] not in (None,dim):raise ValueError("Conversion sans changement de dimension.")
+    if source=="cartesien":v=p
+    elif source=="polaire":
+        r,t=p;nonnegative(r,"rayon");v=s.Matrix([r*s.cos(t),r*s.sin(t)])
+    elif source=="cylindrique":
+        r,t,z=p;nonnegative(r,"rayon");v=s.Matrix([r*s.cos(t),r*s.sin(t),z])
+    else:
+        r,t,phi=p;nonnegative(r,"rayon")
+        if not 0<=phi<=s.pi:raise ValueError("Colatitude entre 0 et π.")
+        v=s.Matrix([r*s.sin(phi)*s.cos(t),r*s.sin(phi)*s.sin(t),r*s.cos(phi)])
+    v=v.applyfunc(s.simplify);x,y=v[:2];rho=s.simplify(s.sqrt(x*x+y*y));theta=s.atan2(y,x) if rho!=0 else s.S.Zero
+    if target=="cartesien":q=v
+    elif target=="polaire":q=s.Matrix([rho,theta])
+    elif target=="cylindrique":q=s.Matrix([rho,theta,v[2]])
+    else:
+        r=s.simplify(s.sqrt(v.dot(v)));phi=s.acos(v[2]/r) if r!=0 else s.S.Zero;q=s.Matrix([r,theta,phi])
+    return result(q.applyfunc(s.simplify),["Angles en radians. Azimut atan2(y,x), choisi égal à 0 sur l'axe vertical ou à l'origine.","Convention sphérique (r, azimut, colatitude mesurée depuis +z). À l'origine, la colatitude est fixée à 0 par convention."])
+
+
 FUNCTIONS={
+    "produit_scalaire":produit_scalaire,"produit_vectoriel":produit_vectoriel,"produit_mixte":produit_mixte,
+    "distance_points":distance_points,"angle_vecteurs":angle_vecteurs,"projection":projection,
+    "droite_intersection":droite_intersection,"plan_droite":plan_droite,"plans_intersection":plans_intersection,
+    "distance_plan":distance_plan,"distance_droite":distance_droite,"cercle":cercle,"sphere":sphere,
+    "conique":conique,"rotation2d":rotation2d,"translation":translation,"coordonnees":coordonnees,
     "partielle":partielle,"gradient":gradient,"jacobienne":jacobienne,"hessienne":hessienne,
     "divergence":divergence,"rotationnel":rotationnel,"integrale_multiple":integrale_multiple,"points_critiques":points_critiques,
     "edo":edo,"edo2":edo2,"euler_num":euler_num,"rk4_num":rk4_num,"systeme_rk4":systeme_rk4,
@@ -1498,6 +1685,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "conique":{0},"coordonnees":{1,2},
     "inegalite":{1},
     "masse":{0},"equilibre":{0},"element":{0},"composition":{0},"avancement_chimie":{0},
     "convertir":{1,2},"dimension":{0},"resistances":{1},"adn":{0},"croisement":{0,1},
@@ -1901,8 +2089,34 @@ def selftest():
     assert calculate("inverse_fourier(exp(-pi*k^2),k,x)")["text"]=="exp(-pi*x**2)"
     for invalid in ["gradient(x+y,[x,x])","divergence([x],[x,y])","integrale_multiple(1,[x,y],[[0,x],[0,1]])","rk4_num(y,t,y,0,1,1,0)","systeme_rk4([v,-y],t,[y,v],0,[1],1,100)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    geometry={
+        "produit_scalaire([1,2],[3,4])":"11",
+        "produit_vectoriel([1,0,0],[0,1,0])":"Matrix([[0], [0], [1]])",
+        "produit_mixte([1,0,0],[0,1,0],[0,0,1])":"1",
+        "distance_points([0,0],[3,4])":"5",
+        "angle_vecteurs([1,0],[0,1])":"pi/2",
+        "projection([2,3],[1,0])":"Matrix([[2], [0]])",
+        "droite_intersection([0,0],[1,1],[0,2],[1,-1])":"Matrix([[1], [1]])",
+        "droite_intersection([0,0],[1,0],[0,1],[1,0])":"Aucune intersection",
+        "droite_intersection([0,0],[1,0],[2,0],[1,0])":"Droites confondues",
+        "plan_droite([0,0,0],[0,0,1],[0,0,2],[0,0,1])":"Matrix([[0], [0], [2]])",
+        "distance_plan([0,0,3],[0,0,1],[0,0,1])":"2",
+        "distance_droite([0,3],[0,0],[1,0])":"3",
+        "rotation2d([1,0],pi/2)":"Matrix([[0], [1]])",
+        "translation([1,2],[3,4])":"Matrix([[4], [6]])",
+        'coordonnees([1,pi/2],"polaire","cartesien")':"Matrix([[0], [1]])",
+        'coordonnees([0,0,2],"cartesien","spherique")':"Matrix([[2], [0], [0]])"
+    }
+    for expression,expected in geometry.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert calculate("plans_intersection([1,0,0],[1,0,0],[0,2,0],[0,1,0])")["text"]=="Matrix([[1], [2], [0]])"
+    assert len(calculate("cercle([0,0],2)")["curves"][0]["points"])==241
+    assert calculate("sphere([0,0,0],2)")["text"]=="Eq(x**2 + y**2 + z**2, 4)"
+    assert len(calculate('conique("hyperbole",[0,0],2,1)')["curves"])==2
+    for invalid in ["angle_vecteurs([0,0],[1,0])","produit_vectoriel([1,2],[3,4])","projection([1,2],[0,0])","cercle([0,0],0)",'coordonnees([1,2],"cartesien","spherique")']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
