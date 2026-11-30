@@ -982,7 +982,7 @@ TEXT_ARGS={
     "transcription":{0,1},"traduction":{0},"mutations":{0,1},"formule":{0,1}
 }
 def numeric_tree(value):
-    return isinstance(value,(s.Basic,s.MatrixBase)) or (isinstance(value,list) and all(numeric_tree(v) for v in value))
+    return isinstance(value,(s.Basic,s.MatrixBase)) or (isinstance(value,(list,tuple)) and all(numeric_tree(v) for v in value))
 
 def parse(text):
     # Ne pas transformer le contenu des chaînes (unités, séquences, formules).
@@ -1005,6 +1005,7 @@ def parse(text):
             if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]{0,20}",node.id): return s.Symbol(node.id)
         if isinstance(node,ast.UnaryOp) and type(node.op) in (ast.UAdd,ast.USub):
             value=visit(node.operand)
+            if not isinstance(value,s.Expr): raise ValueError("Opérande numérique ou symbolique attendu.")
             return value if isinstance(node.op,ast.UAdd) else -value
         if isinstance(node,ast.BinOp) and type(node.op) in OPS:
             a,b=visit(node.left),visit(node.right)
