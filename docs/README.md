@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.4 Alpha
+# Calculatrice scientifique — 1.5 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -276,3 +276,30 @@ Le calcul vectoriel se limite aux coordonnées cartésiennes. Les points critiqu
 | `coordonnees([1,pi/2],"polaire","cartesien")` | conversions sans changement de dimension |
 
 Conventions : coordonnées polaires (r, θ), cylindriques (ρ, θ, z), sphériques (r, θ, φ) avec φ colatitude depuis +z. Tous les angles sont en radians. Les points et vecteurs ont des coordonnées numériques réelles finies. Pour les coniques, fournir les demi-axes positifs a et b ; la parabole est y−cy=(x−cx)²/(4a), avec b=0. Les constructions planes emploient des échelles égales ; les droites et coniques non bornées ne sont dessinées que sur des portions finies. La géométrie 3D fournit les résultats algébriques, sans moteur de construction 3D interactif dédié. Le tracé est échantillonné et non une preuve.
+
+## Physique avancée (1.5)
+
+| Commande | Fonction |
+|---|---|
+| `circuit_noeuds(3,[[1,2,100],[2,0,100]],[[1,0,10]],[])` | analyse nodale modifiée, tensions, courants et puissances |
+| `impedance_rlc(10,0.01,1e-6,1000)` | impédance série RLC complexe ; C=0 signifie condensateur absent |
+| `puissance_ac(10+5*I,20)` | puissance complexe pour impédance Z et tension efficace U |
+| `coulomb(1e-6,-1e-6,0.1)` | force radiale signée, charges C et distance m |
+| `champ_electrique(1e-6,0.1)` | champ radial dans le vide |
+| `force_lorentz(2,[1,0,0],[0,0,0],[0,0,3])` | q, vitesse, champ électrique, champ magnétique |
+| `induction(100,0,0.01,0.1)` | nombre de spires, flux initial/final Wb, durée s |
+| `hydrostatique(1000,9.81,10,101325)` | densité kg/m³, g, profondeur, pression de référence facultative |
+| `archimede(1000,0.01)` | densité, volume déplacé, g facultatif |
+| `bernoulli(100000,1000,0,0,2,0)` | p1, rho, v1, z1, v2, z2, g facultatif |
+| `reynolds(1000,1,0.01,0.001)` | rho, vitesse, longueur, viscosité dynamique |
+| `poiseuille(100,0.001,1,0.001)` | delta p, rayon, longueur, viscosité dynamique |
+| `carnot(600,300)` | rendement (fraction), températures absolues K |
+| `travail_isotherme(1,300,1,2)` | n, T, V1, V2, travail fourni par le gaz parfait |
+| `vis_viva(5.972e24,7e6,7e6)` | masse centrale, distance et demi-grand axe, orbite elliptique |
+| `energie_relativiste(1,0.8*c)` | énergie cinétique relativiste |
+| `puits_quantique(1,9.109e-31,1e-9)` | n, masse, largeur du puits infini 1D |
+| `propagation(x*y,[x,y],[2,3],[0.1,0.2])` | incertitude-type combinée, variables indépendantes |
+
+Circuit : n (2 à 8), liste des branches d'impédance [a,b,Z], liste des sources de tension [a,b,E], liste des sources de courant [a,b,J]. Les nœuds sont numérotés de 0 à n−1 ; 0 est la masse. Courants positifs de a vers b et tension V(a)−V(b). Une source de tension de 0 V représente un court-circuit idéal. Au plus 20 branches et 5 sources de tension. Le solveur accepte des valeurs finies complexes (I unité imaginaire) et vérifie le rang du système ; aucun composant non linéaire ni source dépendante. En AC : phaseurs efficaces et fréquence commune, pas de balayage fréquentiel automatique. Les puissances complexes sont calculées selon la convention récepteur.
+
+Les constantes physiques mesurées sont arrondies. Les modèles de fluides sont idéalisés, la thermodynamique se limite aux transformations spécifiées, et l'incertitude est linéarisée sans covariance. Les valeurs sont pédagogiques, pas certifiées pour la conception technique.
