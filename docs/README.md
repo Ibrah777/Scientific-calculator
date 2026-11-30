@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.7
+# Calculatrice scientifique — 0.8
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -27,7 +27,7 @@ Pour GitHub Pages, sélectionner la branche main et le dossier /docs dans Settin
 
 ## Limites et suite
 
-- Entrée structurée, point décimal, multiplication explicite et radians.
+- Entrée structurée ou phrases françaises reconnues ; point décimal en mode commande, virgule décimale acceptée dans les phrases numériques. Angles en radians sauf exceptions documentées.
 - Chimie : 118 symboles, masses atomiques usuelles arrondies pour les éléments renseignés, ions avec notation entre crochets, hydrates. Pas de calcul d’activité non idéale ni de données thermochimiques exhaustives.
 - Graphes échantillonnés : zoom et déplacement sur les données existantes, 5 courbes maximum, intersections symboliques finies, tangentes et surfaces 3D filaires. Pas encore de tracé implicite ni de rééchantillonnage automatique au zoom.
 - Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ; rendu MathML natif avec accès au LaTeX et au texte lorsque disponible.
@@ -136,3 +136,23 @@ Pour `formule`, saisir les valeurs des variables restantes dans l'ordre suivant 
 - debit_cardiaque : Q (L/min), FC (1/min), VES (mL)
 
 Le mode apprentissage masque le résultat jusqu’au clic sur « Afficher la correction ». Les commandes pédagogiques offrent des indices propres à la méthode ; les autres utilisent des indices génériques. L’export texte contient les étapes et contrôles disponibles, pas les graphiques. Ce système n’est pas un correcteur universel de copies, ni un moteur de démonstration général. La simplification symbolique ne préserve pas nécessairement les restrictions de domaine présentes dans l’entrée ; ne pas utiliser ces vérifications pour conclure à l’identité des domaines de définition.
+
+## Interpréteur français (0.8)
+
+Trois modes de saisie : automatique, question en français et commande scientifique. Le moteur reconnaît des formulations définies par des règles locales, sans API externe ni modèle de langage. La commande interprétée est affichée avant la correction.
+
+Exemples :
+- Calcule la dérivée de x² sin(x).
+- Résous 2x+3=7
+- Calcule l'intégrale de x^2 entre 0 et 3
+- Factorise x^2-5x+6
+- Trace sin(x) entre -3 et 3
+- Convertis 250 km/h en m/s
+- Convertis 20 °C en K
+- Équilibre la réaction H2 + O2 = H2O
+- Calcule le pH d'un acide fort de 0,001 mol/L
+- Calcule le croisement génétique AaBb avec AaBb
+- Traduis ARN AUGGCUUAA
+- Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans
+
+Une demande incomplète ou non reconnue doit être reformulée. Ne pas confondre cet interpréteur avec un assistant capable de comprendre un énoncé quelconque. Les produits implicites usuels tels que 2x sont reconnus en mode français, mais xy est ambigu et doit être écrit x*y. Les noms de variables réservés aux constantes du moteur ne peuvent pas servir d'inconnues. La résolution symbolique générale ne préserve pas nécessairement les restrictions de domaine initiales.
