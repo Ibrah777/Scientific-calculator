@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.4
+# Calculatrice scientifique — 0.5
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -28,10 +28,10 @@ Pour GitHub Pages, sélectionner la branche main et le dossier /docs dans Settin
 ## Limites et suite
 
 - Entrée structurée, point décimal, multiplication explicite et radians.
-- Chimie : éléments courants, espèces neutres, pas encore d'ions ni d'hydrates.
+- Chimie : 118 symboles, masses atomiques usuelles arrondies pour les éléments renseignés, ions avec notation entre crochets, hydrates. Pas de calcul d’activité non idéale ni de données thermochimiques exhaustives.
 - Graphes échantillonnés : zoom et déplacement sur les données existantes, 5 courbes maximum, intersections symboliques finies, tangentes et surfaces 3D filaires. Pas encore de tracé implicite ni de rééchantillonnage automatique au zoom.
 - Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ; rendu MathML natif avec accès au LaTeX et au texte lorsque disponible.
-- Extension du catalogue d'unités et propagation dimensionnelle dans les expressions générales, tableaux d'avancement nommés, statistiques avancées, génétique mendélienne, géologie et physiologie à développer.
+- Extension du catalogue d'unités et propagation dimensionnelle dans les expressions générales, statistiques avancées, génétique mendélienne, géologie et physiologie à développer.
 - Le mode hors connexion et l'installation doivent être testés sur de vrais appareils.
 
 ### Exemples graphiques
@@ -71,3 +71,19 @@ Les arguments physiques sont des nombres en unités SI, sauf indication explicit
 | `de_broglie(p)` | kg*m/s (norme) → m |
 
 Unités : catalogue intégré de grandeurs courantes, produits/divisions/puissances entières explicites. Les conversions de température absolue sont traitées à part. Pas de calcul dimensionnel automatique sur les expressions symboliques générales ni de solveur de réseaux électriques arbitraires. Les résultats physiques reposent sur les hypothèses indiquées dans les étapes.
+
+## Module chimie (0.5)
+
+- `element("Fe")` : numéro atomique et masse atomique relative, si renseignée.
+- `composition("CuSO4·5H2O")` : masse molaire et composition massique.
+- `equilibre("Fe[2+]=Fe[3+]+e[-]")` : équilibre atomique et électrique. Les charges sont obligatoirement entre crochets ; fournir toutes les espèces (y compris H[+], H2O, e[-] si nécessaires). Ce calcul ne prédit pas la faisabilité chimique.
+- `avancement_chimie("H2+O2=H2O",[4,1,0])` : quantités initiales en mol, dans l’ordre des espèces ; tableau à réaction totale.
+- `concentration(n,v)` : mol et L ; `beer_lambert(epsilon,l,c)` : L/(mol·cm), cm, mol/L.
+- `conductivite([lambda1,lambda2],[c1,c2])` : S·m²/mol et mol/m³.
+- `ph_acide(c,pka)` : pKa facultatif (acide fort si absent), `ph_base(c)` : base forte monovalente, `tampon(pka,acide,base)` : approximation de Henderson-Hasselbalch.
+- `titrage(ca,va,cb,vb,pka)` : acide monoprotique par base forte ; pKa facultatif, volumes en unités identiques, concentrations en mol/L ; courbe pH et équivalence. Modèle idéal à 25 °C.
+- `quotient([-1,1],[0.2,0.4],3)` : activités sans dimension ; K facultatif.
+- `nernst(e0,n,q)` : potentiel de réduction à 25 °C, n électrons, quotient de réaction.
+- `ordre1(c0,k,t)` : cinétique d’ordre 1, concentration en mol/L, unités de temps compatibles.
+
+Limites : pas d’auto-complétion des demi-réactions, acides polyprotiques, constantes thermochimiques universelles, effets d’activité ou prédiction moléculaire 3D. Le tableau périodique indique Z pour les 118 éléments ; les masses des radioéléments sans poids atomique standard ne sont pas inventées.
