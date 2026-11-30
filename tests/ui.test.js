@@ -1,0 +1,24 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),vm=require("node:vm");
+const root=path.join(__dirname,"..","docs");
+const read=name=>fs.readFileSync(path.join(root,name),"utf8");
+const manifest=JSON.parse(read("manifest.webmanifest"));
+const pages=["index.html","lab.html","guide.html"];
+const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js"];
+let checks=0;
+function test(name,fn){fn();checks++;console.log("OK "+name)}
+for(const name of js)test("Syntaxe "+name,()=>new vm.Script(read(name),{filename:name}));
+for(const name of pages)test("Liens locaux "+name,()=>{
+  const html=read(name);
+  for(const [,link] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
+    if(/^(https?:|#)/.test(link))continue;
+    assert.ok(fs.existsSync(path.resolve(root,link)),name+" : "+link);
+  }
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size);
+});
+test("Manifeste",()=>{assert.equal(manifest.display,"standalone");for(const i of manifest.icons)assert.ok(fs.existsSync(path.resolve(root,i.src)));for(const i of manifest.shortcuts)assert.ok(fs.existsSync(path.resolve(root,i.url)))});
+test("Cache hors ligne",()=>{const assets=JSON.parse(read("sw.js").match(/const ASSETS=(\[[^;]+\]);/)[1]);for(const f of assets)assert.ok(fs.existsSync(path.resolve(root,f)));for(const f of [...pages,...js.filter(f=>f!=="sw.js")])assert.ok(assets.includes(f));});
+test("Contrôles communs",()=>{for(const p of pages)for(const id of ["installApp","updateApp","networkStatus"])assert.ok(read(p).includes('id="'+id+'"'))});
+test("Contrôles calculatrice",()=>{for(const id of [...read("app.js").matchAll(/\$\("([^"]+)"\)/g)].map(m=>m[1]))assert.ok(read("index.html").includes('id="'+id+'"'),id)});
+test("Contrôles laboratoire",()=>{for(const id of [...read("lab.js").matchAll(/\$\("([^"]+)"\)/g)].map(m=>m[1]))assert.ok(read("lab.html").includes('id="'+id+'"'),id)});
+console.log(checks+" vérifications interface réussies");
