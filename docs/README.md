@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.8
+# Calculatrice scientifique — 0.9
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -156,3 +156,23 @@ Exemples :
 - Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans
 
 Une demande incomplète ou non reconnue doit être reformulée. Ne pas confondre cet interpréteur avec un assistant capable de comprendre un énoncé quelconque. Les produits implicites usuels tels que 2x sont reconnus en mode français, mais xy est ambigu et doit être écrit x*y. Les noms de variables réservés aux constantes du moteur ne peuvent pas servir d'inconnues. La résolution symbolique générale ne préserve pas nécessairement les restrictions de domaine initiales.
+
+## Laboratoire virtuel (0.9)
+
+Ouvrir `lab.html` depuis la calculatrice. Les neuf expériences sont indépendantes de Pyodide et utilisent des calculs JavaScript locaux. Chaque expérience propose des paramètres bornés, un graphique, des valeurs théoriques, un curseur de lecture, une animation du curseur et des exports PNG/CSV.
+
+| Expérience | Modèle |
+|---|---|
+| Pendule | Petits angles, oscillation non amortie |
+| Masse-ressort | Oscillateur harmonique idéal |
+| Circuit RC | Charge, tension aux bornes de R et C |
+| Optique | Snell-Descartes, réflexion totale |
+| Ondes | Superposition de deux sinusoïdes |
+| Titrage | Acide fort/base forte, bilan de charge à 25 °C |
+| Enzymologie | Michaelis-Menten |
+| Sélection naturelle | Fréquences alléliques par génération |
+| Proies-prédateurs | Lotka-Volterra, intégration RK4 en logarithmes |
+
+L'animation parcourt le graphique en six secondes : elle ne représente pas nécessairement le temps physique réel. Les modèles sont idéalisés, sans mesure réelle ni précision garantie hors des bornes proposées. Le solveur écologique utilise un pas fixe de 0,01 et ne fournit pas d'estimation d'erreur numérique. Les expériences ne constituent pas un simulateur de circuits arbitraires.
+
+Tests : `node tests/lab.test.js`.
