@@ -23,12 +23,12 @@ def result(value, steps=(), unit=""):
             "latex": s.latex(value) if renderable else "", "mathml": markup, "steps": list(steps), "unit": unit}
 
 def positive(x, name):
-    if x.is_real is not True or x.is_positive is not True:
+    if x.is_real is not True or x.is_finite is not True or x.is_positive is not True:
         raise ValueError(f"{name} doit être strictement positif.")
     return x
 
 def probability(x):
-    if x.is_real is not True or not 0 <= x <= 1:
+    if x.is_real is not True or x.is_finite is not True or not 0 <= x <= 1:
         raise ValueError("Probabilité comprise entre 0 et 1.")
     return x
 
@@ -160,6 +160,17 @@ def summation(f,k,a,b):
 def product(f,k,a,b):
     bounded_range(a,b)
     return s.product(f,(k,a,b))
+
+def bounded_diff(expr,*args):
+    # Forme publique : dérivation par variables et ordres entiers bornés.
+    if not isinstance(expr,s.Expr) or len(args)>8: raise ValueError("Dérivation : expression scalaire, au plus huit arguments.")
+    total=0
+    for a in args:
+        if isinstance(a,s.Symbol):total+=1
+        elif getattr(a,"is_Integer",False) and 0<=a<=12:total+=max(0,int(a)-1)
+        else:raise ValueError("Variable ou ordre entier de 0 à 12 attendu.")
+    if total>12:raise ValueError("Ordre total maximal 12.")
+    return s.diff(expr,*args)
 
 def bounded_factorial(n):
     if n.is_number and (n.is_Integer is not True or not 0<=n<=10000):
@@ -2479,6 +2490,10 @@ def phrase_scientifique(text):
     return None
 
 
+# 2.1 : valeurs nominales communes au référentiel et au moteur.
+MASSES.clear()
+MASSES.update({"H":"1.0080","He":"4.0026","Li":"6.94","Be":"9.0122","B":"10.81","C":"12.011","N":"14.007","O":"15.999","F":"18.998","Ne":"20.180","Na":"22.990","Mg":"24.305","Al":"26.982","Si":"28.085","P":"30.974","S":"32.06","Cl":"35.45","Ar":"39.95","K":"39.098","Ca":"40.078","Sc":"44.956","Ti":"47.867","V":"50.942","Cr":"51.996","Mn":"54.938","Fe":"55.845","Co":"58.933","Ni":"58.693","Cu":"63.546","Zn":"65.38","Ga":"69.723","Ge":"72.630","As":"74.922","Se":"78.971","Br":"79.904","Kr":"83.798","Rb":"85.468","Sr":"87.62","Y":"88.906","Zr":"91.222","Nb":"92.906","Mo":"95.95","Ru":"101.07","Rh":"102.91","Pd":"106.42","Ag":"107.87","Cd":"112.41","In":"114.82","Sn":"118.71","Sb":"121.76","Te":"127.60","I":"126.90","Xe":"131.29","Cs":"132.91","Ba":"137.33","La":"138.91","Ce":"140.12","Pr":"140.91","Nd":"144.24","Sm":"150.36","Eu":"151.96","Gd":"157.25","Tb":"158.93","Dy":"162.50","Ho":"164.93","Er":"167.26","Tm":"168.93","Yb":"173.05","Lu":"174.97","Hf":"178.49","Ta":"180.95","W":"183.84","Re":"186.21","Os":"190.23","Ir":"192.22","Pt":"195.08","Au":"196.97","Hg":"200.59","Tl":"204.38","Pb":"207.2","Bi":"208.98","Th":"232.04","Pa":"231.04","U":"238.03"})
+
 FUNCTIONS={
     "probleme":probleme,
     "constante":constante,"planete":planete,
@@ -2533,7 +2548,7 @@ FUNCTIONS={
     "avancement":avancement,"adn":adn,"logistique":logistique,
     "sin":s.sin,"cos":s.cos,"tan":s.tan,"asin":s.asin,"acos":s.acos,"atan":s.atan,
     "sqrt":s.sqrt,"exp":s.exp,"ln":s.log,"log":s.log,"abs":s.Abs,"factorial":bounded_factorial,
-    "derivative":s.diff,"diff":s.diff,"integrate":integrate,"limit":s.limit,"sum":summation,
+    "derivative":bounded_diff,"diff":bounded_diff,"integrate":integrate,"limit":s.limit,"sum":summation,
     "product":product,"factor":s.factor,"expand":s.expand,"simplify":s.simplify,
     "solve":solve,"Eq":s.Eq,"approx":bounded_approx,"matrix":s.Matrix,"det":lambda a:a.det(),
     "inverse":lambda a:a.inv(),"trinome":trinome,"binomiale":binomiale,"eqdiff":eqdiff,
@@ -2795,7 +2810,7 @@ def selftest():
     for invalid in ["1/0","__import__('os')","x.__class__","hardy(2)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     assert len(calculate("plot(x^2,x,-2,2)")["points"])==401
-    assert abs(float(calculate('masse("Ca(OH)2")')["text"])-74.092)<0.001
+    assert abs(float(parse(calculate('masse("Ca(OH)2")')["text"]))-74.092)<0.001
     more = {"suite_arith(2,3,4)":"14","suite_geo(2,3,4)":"162",
         "radioactif(80,6,2)":"10","n_masse(18,18)":"1",
         "avancement([-2,-1,2],[4,1,0])":"ξmax = 1 mol ; réactifs limitants : 2",
@@ -2805,8 +2820,8 @@ def selftest():
     assert "<mfrac>" in calculate("1/3")["mathml"]
     assert "&#960;" in calculate("pi")["mathml"]
     assert "moyenne = 2" in calculate("stats([1,2,3])")["text"]
-    assert float(calculate("gaz(1,300,1)")["text"])>2494
-    assert abs(float(calculate("projectile(10,45)")["text"])-10.19716)<0.001
+    assert float(parse(calculate("gaz(1,300,1)")["text"]))>2494
+    assert abs(float(parse(calculate("projectile(10,45)")["text"]))-10.19716)<0.001
     assert len(calculate("curves([x,x^2],x,-2,2)")["curves"])==2
     assert sorted(calculate("intersection(x^2,1,x,-2,2)")["markers"])==[[-1.0,1.0],[1.0,1.0]]
     assert calculate("tangente(x^2,x,1,-2,2)")["text"]=="2*x - 1"
@@ -2840,14 +2855,14 @@ def selftest():
         assert actual==expected,(expression,actual,expected)
     assert len(ELEMENTS)==118 and len(set(ELEMENTS))==118
     assert species("CuSO4·5H2O")==({"Cu":1,"S":1,"O":9,"H":10},0)
-    assert abs(float(calculate('masse("CuSO4·5H2O")')["text"])-249.677)<0.02
+    assert abs(float(parse(calculate('masse("CuSO4·5H2O")')["text"]))-249.677)<0.02
     assert len(calculate('composition("H2O")')["table"]["rows"])==2
     assert calculate('avancement_chimie("H2+O2=H2O",[4,1,0])')["table"]["rows"][2][-1]=="2"
-    assert abs(float(calculate("ph_acide(1e-3)")["text"])-3)<1e-6
-    assert abs(float(calculate("ph_base(1e-3)")["text"])-11)<1e-6
-    assert abs(float(calculate("titrage(0.1,20,0.1,20)")["text"])-7)<1e-7
-    assert float(calculate("titrage(0.1,20,0.1,20,4.76)")["text"])>7
-    assert abs(float(calculate("nernst(1,1,1)")["text"])-1)<1e-9
+    assert abs(float(parse(calculate("ph_acide(1e-3)")["text"]))-3)<1e-6
+    assert abs(float(parse(calculate("ph_base(1e-3)")["text"]))-11)<1e-6
+    assert abs(float(parse(calculate("titrage(0.1,20,0.1,20)")["text"]))-7)<1e-7
+    assert float(parse(calculate("titrage(0.1,20,0.1,20,4.76)")["text"]))>7
+    assert abs(float(parse(calculate("nernst(1,1,1)")["text"]))-1)<1e-9
     for invalid in ['equilibre("Fe[2+]=Fe[3+]")','masse("Xx")','titrage(0.1,20,0,20)']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     biology={
@@ -2867,9 +2882,9 @@ def selftest():
     assert mono["table"]["rows"]==[["AA","1/4","25 %"],["Aa","1/2","50 %"],["aa","1/4","25 %"]]
     assert len(calculate('croisement("AaBb","AaBb")')["table"]["rows"])==9
     assert len(calculate("enzyme(10,2,2)")["curves"][0]["points"])==201
-    assert abs(float(calculate("shannon([1,1])")["text"])-0.6931471806)<1e-8
-    assert abs(float(calculate("selection(0.5,1,1,1,10)")["text"])-0.5)<1e-9
-    assert float(calculate("potentiel_nernst(1,10,10)")["text"])==0
+    assert abs(float(parse(calculate("shannon([1,1])")["text"]))-0.6931471806)<1e-8
+    assert abs(float(parse(calculate("selection(0.5,1,1,1,10)")["text"]))-0.5)<1e-9
+    assert float(parse(calculate("potentiel_nernst(1,10,10)")["text"]))==0
     for invalid in ['croisement("Aa","Bb")','traduction("XYZ")','mutations("AC","A")','datation(2,5730)','capture_recapture(10,10,0)']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     lessons={
@@ -2956,7 +2971,7 @@ def selftest():
         "test_student([1,2,3],2)":1
     }
     for expression,expected in approximate.items():
-        assert abs(float(calculate(expression)["text"])-expected)<1e-8,expression
+        assert abs(float(parse(calculate(expression)["text"]))-expected)<1e-8,expression
     assert len(calculate("descriptives([1,2,3])")["table"]["rows"])==11
     ci=ic_moyenne([s.Integer(1),s.Integer(2),s.Integer(3)])
     assert abs(float(student_quantile(.975,2))-4.30265272975)<1e-7
@@ -2985,8 +3000,8 @@ def selftest():
     assert s.simplify(s.dsolve(s.Eq(s.diff(s.Function("Y")(t),t),s.Function("Y")(t)),ics={s.Function("Y")(0):1}).rhs-s.exp(t))==0
     assert calculate("edo(y,t,y,0,1)")["text"]=="Eq(Y(t), exp(t))"
     assert "cos(t)" in calculate("edo2(0,1,0,t,0,1,0)")["text"]
-    assert abs(float(calculate("euler_num(y,t,y,0,1,1,10)")["text"])-1.1**10)<1e-10
-    assert abs(float(calculate("rk4_num(y,t,y,0,1,1,100)")["text"])-float(s.E))<1e-8
+    assert abs(float(parse(calculate("euler_num(y,t,y,0,1,1,10)")["text"]))-1.1**10)<1e-10
+    assert abs(float(parse(calculate("rk4_num(y,t,y,0,1,1,100)")["text"]))-float(s.E))<1e-8
     assert abs(calculate("systeme_rk4([v,-y],t,[y,v],0,[1,0],1,100)")["curves"][0]["points"][-1][1]-float(s.cos(1)))<1e-8
     assert "Heaviside" in calculate("inverse_laplace(1/p,p,t)")["text"]
     assert calculate("fourier(exp(-pi*x^2),x,k)")["text"]=="exp(-pi*k**2)"
@@ -3062,8 +3077,8 @@ def selftest():
     assert "Alcool" in calculate('molecule("CCO")')["table"]["rows"][6][1]
     assert "Ester" in calculate('molecule("CC(=O)OCC")')["table"]["rows"][6][1]
     assert len(calculate('molecule("C1CCCCC1")')["molecule"]["bonds"])==6
-    assert abs(float(calculate("solubilite(1e-10,[1,1])")["text"])-1e-5)<1e-14
-    assert abs(float(calculate("solubilite_ion_commun(1e-10,[1,1],[0.1,0])")["text"])-1e-9)<1e-15
+    assert abs(float(parse(calculate("solubilite(1e-10,[1,1])")["text"]))-1e-5)<1e-14
+    assert abs(float(parse(calculate("solubilite_ion_commun(1e-10,[1,1],[0.1,0])")["text"]))-1e-9)<1e-15
     for invalid in ['molecule("c1ccccc1")','molecule("C(C)(C)(C)(C)C")','molecule("C1CC")','molecule("[NH4+]")','molecule("C()")','insaturation("CH8")',"solubilite(0,[1,1])","gibbs(1,1,0)","cinetique_ordre(1,1,1,3)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     bioadvanced={
@@ -3075,9 +3090,9 @@ def selftest():
     for expression,expected in bioadvanced.items():
         assert calculate(expression)["text"]==expected,expression
     assert calculate('orf("ATGAAATAA")')["table"]["rows"][0]==["+1","1","9","2","MK"]
-    assert abs(float(calculate('proteine("GG")')["text"])-132.119)<1e-8
-    assert abs(float(calculate("climat_equilibre(1361,0.3)")["text"])-254.578)<0.02
-    assert abs(float(calculate("energie_sismique(6)")["text"])-10**13.8)/10**13.8<1e-8
+    assert abs(float(parse(calculate('proteine("GG")')["text"]))-132.119)<1e-8
+    assert abs(float(parse(calculate("climat_equilibre(1361,0.3)")["text"]))-254.578)<0.02
+    assert abs(float(parse(calculate("energie_sismique(6)")["text"]))-10**13.8)/10**13.8<1e-8
     for expression in ["sir([990,10,0],0.3,0.1,100,300)","seir([990,0,10,0],0.3,0.2,0.1,100,300)"]:
         curves0=calculate(expression)["curves"]
         assert abs(sum(c["points"][-1][1] for c in curves0)-1000)<1e-5
@@ -3125,8 +3140,12 @@ def selftest():
     assert bindings["a"]==s.Rational(4,3)
     assert "error" in json.loads(notebook_json("__import__('os')",bindings))
     assert notebook_cell("derivative(a*x^2,x)",bindings)["text"]=="8*x/3"
+    assert "error" in json.loads(calculate_json("derivative(x,x,1000000000)"))
+    assert calculate("derivative(x^4,x,2)")["text"]=="12*x**2"
+    assert abs(float(parse(calculate('masse("H2O")')["text"]))-18.015)<0.00001
+    assert "error" in json.loads(calculate_json('masse("Tc")'))
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+13+10
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+13+10+4
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")

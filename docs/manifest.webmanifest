@@ -23,6 +23,10 @@
   ],
   "shortcuts": [
     {
+      "name": "Atelier scientifique",
+      "url": "studio.html"
+    },
+    {
       "name": "Notebooks scientifiques",
       "url": "notebook.html"
     },

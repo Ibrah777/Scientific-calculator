@@ -36,6 +36,10 @@ const KnowledgeData={
     "pubchem": [
       "NIH — PubChem",
       "https://pubchem.ncbi.nlm.nih.gov/"
+    ],
+    "electricity": [
+      "OpenStax — University Physics 2",
+      "https://openstax.org/books/university-physics-volume-2/pages/1-introduction"
     ]
   },
   "constants": [
@@ -736,6 +740,230 @@ const KnowledgeData={
       "Système fermé, fraction restante f",
       "datation(1/4,5730)",
       "chemistry"
+    ],
+    [
+      "Mathématiques",
+      "Coefficient de corrélation de Pearson",
+      "r = cov(X,Y)/(σX σY)",
+      "Deux séries de même taille et non constantes",
+      "correlation([1,2,3],[2,4,6])",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Loi binomiale",
+      "P(X=k) = C(n,k)p^k(1−p)^(n−k)",
+      "n essais indépendants, probabilité constante",
+      "binomiale(10,1/2,4)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Loi de Poisson",
+      "P(X=k) = e^(−λ) λ^k/k!",
+      "λ ≥ 0, k entier positif ou nul",
+      "poisson(3,2)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Méthode de Newton",
+      "xₙ₊₁ = xₙ − f(xₙ)/f′(xₙ)",
+      "Dérivée non nulle et convergence locale",
+      "newton_num(x^2-2,x,1)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Divergence cartésienne",
+      "div F = ∂Fx/∂x + ∂Fy/∂y + ∂Fz/∂z",
+      "Champ suffisamment dérivable",
+      "divergence([x,y,z],[x,y,z])",
+      "math"
+    ],
+    [
+      "Physique",
+      "Loi d’Ohm",
+      "U = RI",
+      "Résistance idéale, unités V, Ω, A",
+      "ohm(10,2)",
+      "electricity"
+    ],
+    [
+      "Physique",
+      "Effet Joule",
+      "E = RI²t",
+      "Courant et résistance constants",
+      "joule(10,2,3)",
+      "electricity"
+    ],
+    [
+      "Physique",
+      "Force de Lorentz",
+      "F = q(E + v × B)",
+      "Charge ponctuelle, unités SI",
+      "force_lorentz(2,[1,0,0],[0,0,0],[0,0,3])",
+      "electricity"
+    ],
+    [
+      "Physique",
+      "Pression hydrostatique",
+      "p = p₀ + ρgh",
+      "Fluide incompressible au repos",
+      "hydrostatique(1000,9.81,10,101325)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Relation de Bernoulli",
+      "p + ρv²/2 + ρgz = constante",
+      "Écoulement idéal stationnaire, même ligne de courant",
+      "bernoulli(100000,1000,0,0,2,0)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Rendement de Carnot",
+      "η = 1 − Tf/Tc",
+      "Machine réversible, températures absolues",
+      "carnot(600,300)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Énergie au repos",
+      "E₀ = mc²",
+      "Masse au repos en kg",
+      "energie_repos(1)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Relation de De Broglie",
+      "λ = h/p",
+      "Quantité de mouvement non nulle",
+      "de_broglie(1e-24)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Énergie d’un photon",
+      "E = hf",
+      "Fréquence en hertz",
+      "photon(5e14)",
+      "physics"
+    ],
+    [
+      "Chimie",
+      "Loi de Beer-Lambert",
+      "A = εℓC",
+      "Solution diluée, unités cohérentes",
+      "beer_lambert(100,1,0.01)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Conductivité ionique",
+      "σ = Σ λᵢcᵢ",
+      "Concentrations et conductivités molaires dans les unités du modèle",
+      "conductivite([1,2],[3,4])",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Relation de Henderson-Hasselbalch",
+      "pH = pKa + log₁₀([A⁻]/[HA])",
+      "Approximation tampon idéale",
+      "tampon(4.76,1,1)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Cinétique d’ordre 1",
+      "C(t) = C₀ exp(−kt)",
+      "Constante de vitesse fixe",
+      "ordre1(1,0.1,10)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Solubilité d’un sel 1:1",
+      "s = √Ksp",
+      "Eau pure idéale, pas de réaction secondaire",
+      "solubilite(1e-10,[1,1])",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Équation de Nernst",
+      "E = E° − RT ln Q/(nF)",
+      "Activités standardisées ; commande à 25 °C",
+      "nernst(1,1,1)",
+      "chemistry"
+    ],
+    [
+      "SVT",
+      "Indice de Shannon",
+      "H = −Σ pᵢ ln(pᵢ)",
+      "Fréquences relatives, logarithme naturel",
+      "shannon([10,20,30])",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Indice de Gini-Simpson",
+      "D = 1 − Σ pᵢ²",
+      "Fréquences relatives",
+      "simpson([5,5])",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Capture-recapture de Chapman",
+      "N̂ = (M+1)(C+1)/(R+1) − 1",
+      "Population fermée, hypothèses de capture homogène",
+      "capture_recapture(9,9,4)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Débit cardiaque",
+      "Qc = FC × VES",
+      "Fréquence en battements/min et VES en mL ; résultat en L/min",
+      "debit_cardiaque(70,70)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Distance par échographie",
+      "d = vt/2",
+      "Temps aller-retour, vitesse constante",
+      "profondeur_echo(1500,2)",
+      "physics"
+    ],
+    [
+      "SVT",
+      "Gradient géothermique",
+      "G = ΔT/Δz",
+      "Profondeur en km, température en °C",
+      "gradient_geothermique(10,70,2)",
+      "physics"
+    ],
+    [
+      "SVT",
+      "Distance sismique à vitesse constante",
+      "d = Δt/(1/vS − 1/vP)",
+      "Trajets supposés identiques, vitesses en km/s",
+      "distance_sismique(6,3,10)",
+      "physics"
+    ],
+    [
+      "SVT",
+      "Flux géothermique",
+      "q = kG",
+      "Conductivité W/(m·K), gradient K/km",
+      "flux_geothermique(3,25)",
+      "physics"
     ]
   ],
   "molecules": [
