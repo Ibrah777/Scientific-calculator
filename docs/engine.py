@@ -767,7 +767,7 @@ def debit_cardiaque(fc,ves):
 def ventilation(fr,volume):
     return result(nonnegative(fr,"fréquence respiratoire")*nonnegative(volume,"volume courant")/1000,["Ventilation minute = fréquence × volume courant.","Fréquence en cycles/min, volume en mL ; ventilation totale et non alvéolaire."],"L/min")
 
-def potentiel_nernst(z,inside,outside,temp=310):
+def potentiel_nernst(z,inside,outside,temp=s.Integer(310)):
     if getattr(z,"is_Integer",False) is not True or z==0: raise ValueError("Valence entière non nulle.")
     positive(inside,"concentration interne");positive(outside,"concentration externe");positive(temp,"température K")
     return result(s.N(1000*s.Rational("8.31446261815324")*temp/(z*s.Integer(96485))*s.log(outside/inside),8),["Potentiel d’équilibre E = RT/(zF) ln(Cext/Cint).","Concentrations dans la même unité, température en K, approximation idéale ; pas un potentiel membranaire complet."],"mV")
