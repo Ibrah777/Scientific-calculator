@@ -10,3 +10,5 @@
 .learning-toggle{display:flex;align-items:flex-start;gap:8px;margin:12px 0;font-size:14px;color:var(--text)}.learning-toggle input{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}#steps h3{margin-top:22px}#steps>button{margin-top:12px}
 
 #inputMode{display:block;width:100%;margin:6px 0 12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#10182a;color:var(--text);font:inherit}.interpreted{font:13px/1.5 ui-monospace,monospace;color:var(--accent);overflow-wrap:anywhere;border-bottom:1px solid var(--line);padding-bottom:12px}
+
+.lab-entry{display:inline-block;padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:var(--accent);text-decoration:none;font-weight:600}.lab-entry:hover,.lab-entry:focus-visible{border-color:var(--accent)}
