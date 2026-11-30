@@ -1139,7 +1139,7 @@ def regression(xs,ys,degree=s.S.One):
     out["table"]={"headers":["x","y observé","y ajusté","Résidu"],"rows":[[str(v),str(w),str(y),str(r)] for v,w,y,r in zip(xs,ys,fitted,residuals)]}
     out["steps"] += [f"Somme des carrés résiduels : {rss}.",f"R² : {s.simplify(1-rss/tss) if tss!=0 else 'Non défini (série constante)'}.",f"RMSE : {s.sqrt(rss/n)}."]
     lo,hi=float(min(xs)),float(max(xs))
-    if -1e8<=lo<hi<=1e8:
+    if -1e8<=lo<hi<=1e8 and all(abs(v)<=1e12 for v in ys):
         out["curves"]=[{"label":"Ajustement","points":sample_curve(model,x,lo,hi)}]
         out["scatter"]=[[float(v),float(w)] for v,w in zip(xs,ys)]
     return out
@@ -1214,7 +1214,7 @@ def ic_proportion(k,n,confidence=s.Rational(95,100)):
     if n.is_Integer is not True or k.is_Integer is not True or not 0<=k<=n or n<1 or not s.Rational(1,2)<=confidence<=s.Rational(999,1000): raise ValueError("Effectifs valides et confiance entre 50 % et 99,9 %.")
     p=k/n;z=s.sqrt(2)*s.erfinv(confidence);d=1+z*z/n
     center=(p+z*z/(2*n))/d;half=z*s.sqrt(p*(1-p)/n+z*z/(4*n*n))/d
-    return result(s.Interval(s.N(center-half,12),s.N(center+half,12)),["Intervalle de Wilson bilatéral pour une proportion binomiale.","Observations indépendantes et probabilité commune."])
+    return result(s.Interval(max(s.S.Zero,s.N(center-half,12)),min(s.S.One,s.N(center+half,12))),["Intervalle de Wilson bilatéral pour une proportion binomiale.","Observations indépendantes et probabilité commune."])
 
 def test_student(values,mu,alpha=s.Rational(5,100)):
     real(mu,"moyenne de référence");probability(alpha)
@@ -1257,7 +1257,6 @@ def newton_num(expr,x,x0,tol=s.Rational(1,10**9)):
 
 def dichotomie(expr,x,a,b,tol=s.Rational(1,10**9)):
     f=numeric_callable(expr,x);lo,hi=graph_bounds(a,b);eps=numeric_tol(tol)
-    dom=domaine(expr,x)
     actual,t=univariate(expr,x)
     interval=s.Interval(a,b)
     if interval.is_subset(s.calculus.util.continuous_domain(actual,t,s.S.Reals)) is not True: raise ValueError("Continuité non établie sur l'intervalle.")
