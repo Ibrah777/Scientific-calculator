@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.2 Alpha
+# Calculatrice scientifique — 1.3 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -228,3 +228,27 @@ Les matrices sont bornées à 6 × 6, le spectre et la diagonalisation à 4 × 4
 | `integrale_num(sin(x),x,0,pi,100)` | Simpson composite avec comparaison à 2n subdivisions |
 
 Les séries sont limitées à 200 valeurs (la taille maximale de saisie/AST peut imposer une limite plus faible). Régression par équations normales sur abscisses centrées et mises à l'échelle ; données très mal conditionnées ou coûteuses non garanties. Pas d'extrapolation garantie. Le test t suppose des observations indépendantes et une population normale ou une approximation asymptotique appropriée. Les intervalles ne sont pas des probabilités a posteriori du paramètre. Newton est local ; la dichotomie et Simpson exigent que SymPy établisse la continuité sur l'intervalle de l'expression interprétée. Les arrondis et indicateurs d'erreur ne sont pas des garanties certifiées. Les calculs peuvent être interrompus après 45 secondes.
+
+## Calcul multivariable et équations différentielles (1.3)
+
+| Commande | Fonction |
+|---|---|
+| `partielle(x^2*y,x)` | dérivée partielle, ordre facultatif 1 à 8 |
+| `gradient(x^2+y^2,[x,y])` | gradient colonne |
+| `jacobienne([x*y,x+y],[x,y])` | matrice jacobienne |
+| `hessienne(x^2+y^2,[x,y])` | matrice des dérivées secondes |
+| `divergence([x,y,z],[x,y,z])` | divergence cartésienne |
+| `rotationnel([-y,x,0],[x,y,z])` | rotationnel cartésien |
+| `integrale_multiple(x+y,[x,y],[[0,1],[0,1]])` | intégration double ou triple, de l'intérieur vers l'extérieur |
+| `points_critiques(x^2-y^2,[x,y])` | points stationnaires isolés et test hessien local |
+| `edo(y,t,y,0,1)` | Y′ = f(t,Y), temps et valeur initiaux |
+| `edo2(0,1,0,t,0,1,0)` | Y″ + aY′ + bY = f(t), coefficients constants ; t0, Y0, Y′0 |
+| `euler_num(y,t,y,0,1,1,10)` | Euler explicite, t0, y0, t final, nombre de pas |
+| `rk4_num(y,t,y,0,1,1,100)` | Runge-Kutta classique d'ordre 4 |
+| `systeme_rk4([v,-y],t,[y,v],0,[1,0],10,200)` | système de 1 à 4 EDO du premier ordre |
+| `laplace(exp(-2*t),t,p)` | transformée unilatérale et conditions de convergence |
+| `inverse_laplace(1/p,p,t)` | inverse causale |
+| `fourier(exp(-pi*x^2),x,k)` | transformée avec noyau exp(−2πikx) |
+| `inverse_fourier(exp(-pi*k^2),k,x)` | transformée inverse |
+
+Le calcul vectoriel se limite aux coordonnées cartésiennes. Les points critiques sont restreints aux polynômes rationnels à deux variables de degré maximal 4 et aux ensembles finis symboliquement résolubles ; la classification est locale. Le solveur EDO symbolique peut renvoyer des solutions implicites ou échouer ; les domaines et l'unicité ne sont pas prouvés. Euler et RK4 utilisent un pas fixe (1 à 2000 pas), sans estimation d'erreur certifiée ou solveur de systèmes raides. Les transformées suivent les conventions de SymPy, avec conditions de convergence à contrôler ; un objet non évalué n'est pas une solution explicite. Les listes de variables doivent utiliser des symboles non réservés, par exemple t, x, y, v, p, k.
