@@ -6,8 +6,8 @@ const subjects={
   chimie:{name:"Chimie",description:"Concentrations, pH idéal, masses molaires et réactions neutres.",examples:['masse("H2SO4")','masse("Ca(OH)2")','equilibre("C3H8+O2=CO2+H2O")',"dilution(0.2,10,100)","ph(1e-3)"]},
   svt:{name:"SVT",description:"Génétique des populations, croissance et microbiologie.",examples:["hardy(0.7)","croissance(100,0.2,5)","generation(100,8)","dilution_serie(1,1/10,3)","binomiale(4,1/4,2)"]}
 };
-subjects.maths.examples.push("suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
-subjects.physique.examples.push("gaz(1,300,1)","projectile(10,45)","radioactif(80,6,2)");
+subjects.maths.examples.push("curves([sin(x),cos(x)],x,-6,6)","intersection(x^2,1,x,-2,2)","tangente(x^2,x,1,-2,2)","surface(sin(x)*cos(y),x,y,-3,3,-3,3)","suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
+subjects.physique.examples.push("lancer(20,45)","gaz(1,300,1)","projectile(10,45)","radioactif(80,6,2)");
 subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
 subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
 let worker,busy=false,ready=false,serial=0,pending=null;
@@ -35,7 +35,7 @@ function start(){
   };
   current.onerror=event=>{if(current!==worker)return;ready=false;busy=false;$("status").textContent="Erreur du moteur";showError(event.message);updateButtons()};
 }
-function showError(message){const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();$("graph").hidden=true}
+function showError(message){const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();Graph.clear()}
 function mathNode(markup){
   if(!markup)return null;
   const parsed=new DOMParser().parseFromString('<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">'+markup+'</math>',"application/xml");
@@ -63,24 +63,13 @@ function display(result,expression){
   }else $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
   $("steps").replaceChildren();
   if(result.steps?.length){const list=make("ol","");for(const step of result.steps)list.append(make("li",step));$("steps").append(make("h3","Méthode"),list)}
-  $("graph").hidden=!result.points;if(result.points)draw(result.points);
+  Graph.set(result);
   history.unshift({expression,text:result.text.slice(0,500)});history=history.slice(0,40);save();
-}
-function draw(points){
-  const canvas=$("graph"),ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,pad=45;
-  ctx.clearRect(0,0,w,h);const ys=points.map(p=>p[1]).filter(Number.isFinite);if(!ys.length)return;
-  const xmin=points[0][0],xmax=points.at(-1)[0];let ymin=Math.min(...ys),ymax=Math.max(...ys);
-  if(ymin===ymax){ymin-=1;ymax+=1}
-  const X=x=>pad+(x-xmin)/(xmax-xmin)*(w-2*pad),Y=y=>h-pad-(y-ymin)/(ymax-ymin)*(h-2*pad);
-  ctx.strokeStyle="#394661";ctx.lineWidth=1;ctx.fillStyle="#a9b5cf";ctx.font="12px system-ui";
-  for(let i=0;i<=4;i++){const x=xmin+(xmax-xmin)*i/4,y=ymin+(ymax-ymin)*i/4;ctx.beginPath();ctx.moveTo(X(x),pad);ctx.lineTo(X(x),h-pad);ctx.moveTo(pad,Y(y));ctx.lineTo(w-pad,Y(y));ctx.stroke();ctx.fillText(x.toPrecision(3),X(x)-12,h-20);ctx.fillText(y.toPrecision(3),3,Y(y))}
-  ctx.strokeStyle="#a9b9ff";ctx.lineWidth=2;ctx.beginPath();let last=null;
-  for(const [x,y] of points){if(y===null){last=null;continue}if(last===null||Math.abs(Y(y)-Y(last))>h/2)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));last=y}ctx.stroke();
 }
 function save(){try{localStorage.setItem("scientifique-history",JSON.stringify(history))}catch{}renderHistory()}
 function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
 $("clear").onclick=()=>{history=[];save()};
-$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression};$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();$("graph").hidden=true;updateButtons();worker.postMessage(pending)};
+$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression};$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
 showSubject("maths");renderHistory();start();
