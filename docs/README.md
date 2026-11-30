@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.5 Alpha
+# Calculatrice scientifique — 1.6 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -307,3 +307,21 @@ Les constantes physiques mesurées sont arrondies. Les modèles de fluides sont 
 ### Laboratoire physique (1.5 Alpha 2)
 
 Trois expériences supplémentaires portent le total à douze : résonance RLC série (fréquence normalisée, facteur de qualité, bande passante), orbite elliptique autour d'une masse ponctuelle avec paramètre gravitationnel terrestre (distance au centre en fonction de l'anomalie vraie, période et vitesse au périastre), écoulement de Poiseuille (profil radial, débit et nombre de Reynolds calculé avec une masse volumique de 1000 kg/m³). L'orbite ne modélise ni la surface du corps central ni les collisions ; l'angle n'est pas le temps. Le nombre de Reynolds est indicatif, et le débit laminaire théorique ne doit pas être utilisé en régime turbulent. Les simulations restent des modèles pédagogiques, non des outils de conception certifiés.
+
+## Chimie organique et moléculaire (1.6)
+
+| Commande | Fonction |
+|---|---|
+| `molecule("CCO")` | formule brute, masse molaire, cycles, motifs et schéma topologique |
+| `molecule_nom("éthanol")` | recherche dans un catalogue local |
+| `insaturation("C6H6")` | indice d'insaturation pour formule neutre CHNO/halogènes |
+| `isomeres_formule("CCO","COC")` | comparaison des formules, sans preuve d'isomérie |
+| `solubilite(1e-10,[1,1])` | solubilité idéale en eau pure |
+| `solubilite_ion_commun(1e-10,[1,1],[0.1,0])` | dissolution idéale avec concentrations initiales |
+| `gibbs(10000,20,300)` | ΔH J/mol, ΔS J/(mol K), T K |
+| `constante_equilibre(-5000,298.15)` | K à partir de ΔG° et T |
+| `van_t_hoff(2,10000,298.15,320)` | K1, ΔH°, T1, T2 |
+| `arrhenius(1e6,50000,298.15)` | A, Ea J/mol, T K |
+| `cinetique_ordre(0.1,0.2,100,2)` | C0, k, t, ordre 0/1/2, courbe de concentration |
+
+Le sous-ensemble SMILES accepte C, N, O, F, Cl, Br, I, liaisons simples/doubles/triples, branches et cycles 1–9, avec 40 atomes lourds maximum. Pas de notation aromatique, charges, isotopes, complexes métalliques, stéréochimie, validation de stabilité chimique, canonisation ni nomenclature universelle. Les noms proposés correspondent à une chaîne identique du catalogue et non à une identification exhaustive. Les groupes fonctionnels sont des motifs heuristiques. Le schéma 2D montre la connectivité et non des angles, longueurs de liaison ou conformations calculés ; chevauchements possibles pour les graphes complexes. Les modèles thermodynamiques supposent les unités spécifiées, les modèles de solubilité négligent les activités non idéales et réactions secondaires ; les solutions initialement sursaturées ne sont pas traitées en précipitation.
