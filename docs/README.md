@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.9
+# Calculatrice scientifique — 1.0 RC1
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -19,7 +19,7 @@ python -m pip install sympy==1.13.3
 python docs/engine.py
 ```
 
-La même batterie est lancée au démarrage du worker. Les expressions sont analysées avec une liste d'opérateurs/fonctions autorisés, pas avec eval. Les calculs peuvent cependant être coûteux ; utiliser Annuler au besoin.
+Six contrôles rapides sont lancés au démarrage du worker ; la batterie complète est réservée à la CI et aux tests locaux. Les expressions sont analysées avec une liste d'opérateurs/fonctions autorisés, pas avec eval. Les calculs peuvent cependant être coûteux ; utiliser Annuler au besoin.
 
 ## Publication
 
@@ -176,3 +176,11 @@ Ouvrir `lab.html` depuis la calculatrice. Les neuf expériences sont indépendan
 L'animation parcourt le graphique en six secondes : elle ne représente pas nécessairement le temps physique réel. Les modèles sont idéalisés, sans mesure réelle ni précision garantie hors des bornes proposées. Le solveur écologique utilise un pas fixe de 0,01 et ne fournit pas d'estimation d'erreur numérique. Les expériences ne constituent pas un simulateur de circuits arbitraires.
 
 Tests : `node tests/lab.test.js`.
+
+## Stabilisation 1.0 RC1
+
+- Arguments textuels autorisés uniquement dans les positions prévues par les fonctions dédiées ; pas de chaînes injectées dans les fonctions SymPy génériques.
+- Limites sur certains exposants et taille des entiers ; arrêt des calculs après 45 s, redémarrage du worker.
+- Cache versionné de l'application, cache séparé pour Pyodide, bouton de mise à jour et guide intégré.
+- Les tests UI vérifient la syntaxe JS, les liens, les identifiants, le manifeste et les fichiers du cache. Exécuter `node tests/ui.test.js`.
+- La version est candidate, pas stable : exécuter les tests Python sous la version SymPy épinglée, tester le navigateur, iOS/Android et le mode hors connexion. Le connecteur GitHub utilisé écrit du texte UTF-8 ; l'icône SVG existante ne garantit pas la disponibilité de l'installation sur tous les navigateurs.
