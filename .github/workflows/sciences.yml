@@ -24,3 +24,4 @@ jobs:
           node-version: '22'
       - run: node tests/ui.test.js
       - run: node tests/lab.test.js
+      - run: node tests/molecule.test.js
