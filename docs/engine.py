@@ -1782,7 +1782,195 @@ def propagation(expr,variables,values,uncertainties):
     return out
 
 
+
+# Chimie organique : sous-ensemble SMILES neutre, non aromatique, sans stéréochimie.
+ORGANIC_VALENCE={"C":4,"N":3,"O":2,"F":1,"Cl":1,"Br":1,"I":1}
+def parse_organic(smiles):
+    if not isinstance(smiles,str) or not 1<=len(smiles)<=180:raise ValueError("SMILES de 1 à 180 caractères.")
+    tokens=re.findall(r"Cl|Br|[CNOFI]|[()=#$1-9-]",smiles)
+    if "".join(tokens)!=smiles or "$" in tokens:raise ValueError("Sous-ensemble SMILES : C, N, O, F, Cl, Br, I ; liaisons -, =, # ; branches et cycles 1–9. Aromaticité, charges, isotopes et stéréochimie non pris en charge.")
+    atoms0=[];bonds=[];branches=[];rings={};current=None;pending=None;last=None
+    def connect(a,b,order):
+        if a==b or any({i,j}=={a,b} for i,j,k in bonds):raise ValueError("Liaison cyclique invalide ou dupliquée.")
+        bonds.append((a,b,order))
+    for token in tokens:
+        if token in ORGANIC_VALENCE:
+            if len(atoms0)>=40:raise ValueError("40 atomes lourds maximum.")
+            index=len(atoms0);atoms0.append(token)
+            if current is not None:connect(current,index,pending or 1)
+            current=index;pending=None
+        elif token in ("-","=","#"):
+            if current is None or pending is not None or last==")":raise ValueError("Liaison mal placée.")
+            pending={"-":1,"=":2,"#":3}[token]
+        elif token=="(":
+            if current is None or pending is not None or last in ("(","-","=","#"):raise ValueError("Branche mal placée.")
+            branches.append((current,len(atoms0)))
+        elif token==")":
+            if not branches or pending is not None or last=="(":raise ValueError("Branche invalide.")
+            current,start=branches.pop()
+            if len(atoms0)==start:raise ValueError("Branche vide.")
+        else:
+            if current is None or last=="(":raise ValueError("Fermeture de cycle mal placée.")
+            if token not in rings:rings[token]=(current,pending)
+            else:
+                other,order=rings.pop(token)
+                if pending is not None and order is not None and pending!=order:raise ValueError("Ordres de liaison cyclique contradictoires.")
+                connect(other,current,pending or order or 1)
+            pending=None
+        last=token
+    if not atoms0 or branches or rings or pending is not None:raise ValueError("Structure incomplète : branche, cycle ou liaison non fermé.")
+    adj=[[] for _ in atoms0]
+    for a,b,o in bonds:adj[a].append((b,o));adj[b].append((a,o))
+    hydrogens=[ORGANIC_VALENCE[e]-sum(o for _,o in adj[i]) for i,e in enumerate(atoms0)]
+    if min(hydrogens)<0:raise ValueError("Valence incompatible avec un atome neutre du sous-ensemble.")
+    counts={}
+    for e in atoms0:counts[e]=counts.get(e,0)+1
+    if sum(hydrogens):counts["H"]=sum(hydrogens)
+    return atoms0,bonds,adj,hydrogens,counts
+
+def hill_formula(counts):
+    order=(["C"]+(["H"] if "H" in counts else [])+sorted(e for e in counts if e not in ("C","H"))) if "C" in counts else sorted(counts)
+    return "".join(e+(str(counts[e]) if counts[e]!=1 else "") for e in order if counts[e])
+
+def organic_groups(elements,adj,hydrogens,bonds):
+    groups={}
+    def add(name,i):groups.setdefault(name,set()).add(i)
+    for i,e in enumerate(elements):
+        neighbors=adj[i]
+        if e=="C":
+            carbonyl=any(elements[j]=="O" and o==2 for j,o in neighbors)
+            if carbonyl:
+                single_o=[j for j,o in neighbors if elements[j]=="O" and o==1]
+                single_n=[j for j,o in neighbors if elements[j]=="N" and o==1]
+                if any(hydrogens[j]>0 for j in single_o):add("Acide carboxylique",i)
+                elif any(hydrogens[j]==0 and any(elements[k]=="C" and k!=i for k,_ in adj[j]) for j in single_o):add("Ester (motif C(=O)–O–C)",i)
+                elif single_n:add("Amide (motif C(=O)–N)",i)
+                elif hydrogens[i]>0 and not single_o:add("Aldéhyde",i)
+                elif sum(elements[j]=="C" and o==1 for j,o in neighbors)==2:add("Cétone",i)
+                else:add("Carbonyle non classé",i)
+            if any(elements[j]=="N" and o==3 for j,o in neighbors):add("Nitrile",i)
+            if any(elements[j] in ("F","Cl","Br","I") for j,_ in neighbors):add("Motif carbone–halogène",i)
+        if e=="O":
+            cs=[j for j,o in neighbors if elements[j]=="C" and o==1]
+            nonacyl=[j for j in cs if not any(elements[k]=="O" and o==2 for k,o in adj[j])]
+            if hydrogens[i]==1 and len(nonacyl)==1:
+                if all(o==1 for _,o in adj[nonacyl[0]]):add("Alcool",i)
+                else:add("Hydroxyle sur carbone insaturé",i)
+            if len(nonacyl)==2:add("Éther",i)
+        if e=="N" and any(elements[j]=="C" for j,_ in neighbors) and all(o==1 for _,o in neighbors) and not any(elements[j]=="C" and any(elements[k]=="O" and order==2 for k,order in adj[j]) for j,_ in neighbors):
+            add("Amine (motif)",i)
+    for a,b,o in bonds:
+        if elements[a]==elements[b]=="C" and o in (2,3):add("Liaison C=C" if o==2 else "Liaison C≡C",min(a,b))
+    return groups
+
+MOLECULES={
+    "methane":"C","éthane":"CC","ethane":"CC","propane":"CCC","butane":"CCCC",
+    "éthène":"C=C","ethene":"C=C","éthyne":"C#C","ethyne":"C#C",
+    "méthanol":"CO","methanol":"CO","éthanol":"CCO","ethanol":"CCO",
+    "propan-2-ol":"CC(O)C","propan-1-ol":"CCCO","acétone":"CC(=O)C","acetone":"CC(=O)C",
+    "propanone":"CC(=O)C","acide éthanoïque":"CC(=O)O","acide ethanoique":"CC(=O)O",
+    "acide acétique":"CC(=O)O","éthanoate d'éthyle":"CC(=O)OCC",
+    "éthanal":"CC=O","ethanal":"CC=O","cyclohexane":"C1CCCCC1",
+    "éthylamine":"CCN","ethylamine":"CCN","éther diméthylique":"COC","eau":"O","ammoniac":"N"
+}
+
+def molecule(smiles):
+    elements,bonds,adj,hydrogens,counts=parse_organic(smiles)
+    formula=hill_formula(counts)
+    mass=sum(s.Rational(MASSES[e])*n for e,n in counts.items())
+    groups=organic_groups(elements,adj,hydrogens,bonds)
+    cycles=len(bonds)-len(elements)+1
+    dbe=cycles+sum(o-1 for _,_,o in bonds)
+    names=[name for name,code in MOLECULES.items() if code==smiles]
+    out=result(formula,["Hydrogènes implicites déduits des valences neutres usuelles.","Indice d'insaturation : nombre de cycles indépendants + doubles liaisons + deux fois les triples.", "Les groupes fonctionnels sont des motifs structuraux ; aucune nomenclature IUPAC ou stéréochimie générale."])
+    out["table"]={"headers":["Propriété","Valeur"],"rows":[["SMILES fourni",smiles],["Masse molaire (g/mol)",str(s.N(mass,10))],["Atomes lourds",str(len(elements))],["Hydrogènes",str(sum(hydrogens))],["Cycles indépendants",str(cycles)],["Indice d'insaturation",str(dbe)],["Motifs reconnus",", ".join(f"{name} × {len(ids)}" for name,ids in groups.items()) or "Aucun motif du catalogue"],["Nom du catalogue (chaîne identique)",", ".join(names) or "Non renseigné"]]}
+    out["molecule"]={"atoms":[{"element":e,"hydrogens":h} for e,h in zip(elements,hydrogens)],"bonds":[list(b) for b in bonds]}
+    return out
+
+def molecule_nom(name):
+    if not isinstance(name,str) or name.strip().lower() not in MOLECULES:raise ValueError("Nom absent du catalogue local : utiliser molecule avec un SMILES compatible.")
+    return molecule(MOLECULES[name.strip().lower()])
+
+def insaturation(formula):
+    counts,charge=species(formula)
+    if charge or not counts or "C" not in counts or set(counts)-{"C","H","N","O","F","Cl","Br","I"}:raise ValueError("Formule organique neutre CHNO/halogènes, avec carbone.")
+    value=1+counts.get("C",0)+(s.Integer(counts.get("N",0))-counts.get("H",0)-sum(counts.get(e,0) for e in ("F","Cl","Br","I")))/2
+    if value<0 or value.is_Integer is not True:raise ValueError("Indice incompatible avec une molécule neutre fermée selon les valences usuelles.")
+    return result(value,["I=1+C+(N−H−X)/2 ; X = nombre d'halogènes.","Ne détermine ni la structure ni la stéréochimie."])
+
+def isomeres_formule(a,b):
+    ca=parse_organic(a)[4];cb=parse_organic(b)[4]
+    # Même formule nécessaire mais pas suffisante : deux SMILES peuvent désigner le même graphe.
+    if ca!=cb:return result("Formules différentes",["Les molécules ne sont pas isomères de constitution de même formule."])
+    return result("Même formule : "+hill_formula(ca),["Condition nécessaire à l'isomérie, pas une preuve de structures distinctes.","Les chaînes SMILES peuvent représenter la même molécule ; pas de canonisation ni de stéréochimie."])
+
+def solubilite(ksp,coefficients):
+    phys_real(ksp,"Ksp",True)
+    if not isinstance(coefficients,list) or not 1<=len(coefficients)<=4 or any(v.is_Integer is not True or not 1<=v<=6 for v in coefficients):raise ValueError("Coefficients stœchiométriques entiers positifs (1 à 6).")
+    total=sum(coefficients);factor=s.prod(v**v for v in coefficients)
+    value=(ksp/factor)**(1/total)
+    return result(s.N(value,12),["Dissolution idéale dans l'eau pure : Ksp=∏(νᵢs)^νᵢ.","Néglige complexation, protonation et coefficients d'activité."],"mol/L")
+
+def solubilite_ion_commun(ksp,coefficients,initial):
+    import math
+    phys_real(ksp,"Ksp",True)
+    if not isinstance(coefficients,list) or not 1<=len(coefficients)<=4 or any(v.is_Integer is not True or not 1<=v<=6 for v in coefficients) or not isinstance(initial,list) or len(initial)!=len(coefficients):raise ValueError("Coefficients 1 à 6 et une concentration initiale par ion.")
+    for v in initial:nonnegative(v,"concentration")
+    k=float(s.log(ksp));nus=list(map(int,coefficients));cs=list(map(float,initial))
+    if not math.isfinite(k) or any(not math.isfinite(v) for v in cs):raise ValueError("Données hors limites numériques.")
+    def logq(x):return sum(n*math.log(v+n*x) if v+n*x>0 else -math.inf for n,v in zip(nus,cs))
+    if logq(0)>=k:return result(s.S.Zero,["Solution initiale saturée ou sursaturée ; dissolution supplémentaire non favorable. La précipitation éventuelle n'est pas calculée."],"mol/L")
+    hi=1.
+    while logq(hi)<k:
+        hi*=2
+        if hi>1e8:raise ValueError("Solubilité hors limites.")
+    lo=0.
+    for _ in range(1100):
+        mid=(lo+hi)/2
+        if mid in (lo,hi) or hi-lo<=1e-12*hi:break
+        if logq(mid)<k:lo=mid
+        else:hi=mid
+    value=(lo+hi)/2
+    if value==0:raise ValueError("Solubilité sous la précision numérique.")
+    return result(s.Float(value,12),["Résoudre ∏(cᵢ,0+νᵢs)^νᵢ=Ksp par dichotomie logarithmique.","Solution idéale, volume constant, équilibre de dissolution seul."],"mol/L")
+
+def gibbs(dh,ds,temp):
+    real(dh,"enthalpie");real(ds,"entropie");phys_real(temp,"température",True)
+    return result(dh-temp*ds,["ΔG=ΔH−TΔS ; ΔH en J/mol, ΔS en J/(mol·K).","Le signe de ΔG renseigne sur la direction thermodynamique aux conditions considérées, pas sur la vitesse."],"J/mol")
+
+def constante_equilibre(dg,temp):
+    real(dg,"énergie libre standard");phys_real(temp,"température",True)
+    value=s.exp(-dg/(s.Rational("8.31446261815324")*temp))
+    return result(value,["ΔG°=−RT ln K ; K thermodynamique sans dimension, activités relatives aux états standard."])
+
+def van_t_hoff(k1,dh,t1,t2):
+    phys_real(k1,"K initial",True);real(dh,"enthalpie standard");phys_real(t1,"T initiale",True);phys_real(t2,"T finale",True)
+    return result(k1*s.exp(-dh/s.Rational("8.31446261815324")*(1/t2-1/t1)),["ln(K₂/K₁)=−ΔH°/R(1/T₂−1/T₁), enthalpie standard supposée constante ; unités J/mol et K."])
+
+def arrhenius(prefactor,ea,temp):
+    phys_real(prefactor,"facteur préexponentiel",True);nonnegative(ea,"énergie d'activation");phys_real(temp,"température",True)
+    return result(prefactor*s.exp(-ea/(s.Rational("8.31446261815324")*temp)),["k=A exp(−Ea/RT), Ea en J/mol, T en K ; k dans l'unité de A."])
+
+def cinetique_ordre(c0,k,t,order):
+    nonnegative(c0,"concentration initiale");nonnegative(k,"constante");nonnegative(t,"durée")
+    if order not in (0,1,2):raise ValueError("Ordre 0, 1 ou 2.")
+    if order==0:value=max(s.S.Zero,c0-k*t)
+    elif order==1:value=c0*s.exp(-k*t)
+    else:value=c0/(1+k*c0*t)
+    out=result(value,["Loi intégrée −dC/dt=k C^n pour un seul réactif, k constant.","Ordre 0 : arrêt à épuisement ; ordre 1 : exponentielle ; ordre 2 : C₀/(1+kC₀t).","Temps et unités de k cohérents avec C exprimée en mol/L."])
+    out["unit"]="mol/L"
+    if 0<t<=1e8 and c0<=1e8 and k<=1e8:
+        import math
+        a,b,end=map(float,(c0,k,t))
+        def at(x):return max(0.,a-b*x) if order==0 else a*math.exp(-b*x) if order==1 else a/(1+b*a*x)
+        out["curves"]=[{"label":"Concentration","points":[[x,at(x)] for i in range(301) for x in [end*i/300]]}]
+    return out
+
+
 FUNCTIONS={
+    "molecule":molecule,"molecule_nom":molecule_nom,"insaturation":insaturation,"isomeres_formule":isomeres_formule,
+    "solubilite":solubilite,"solubilite_ion_commun":solubilite_ion_commun,"gibbs":gibbs,
+    "constante_equilibre":constante_equilibre,"van_t_hoff":van_t_hoff,"arrhenius":arrhenius,"cinetique_ordre":cinetique_ordre,
     "impedance_rlc":impedance_rlc,"circuit_noeuds":circuit_noeuds,"puissance_ac":puissance_ac,
     "coulomb":coulomb,"champ_electrique":champ_electrique,"force_lorentz":force_lorentz,"induction":induction,
     "hydrostatique":hydrostatique,"archimede":archimede,"bernoulli":bernoulli,"reynolds":reynolds,"poiseuille":poiseuille,
@@ -1844,6 +2032,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "molecule":{0},"molecule_nom":{0},"insaturation":{0},"isomeres_formule":{0,1},
     "conique":{0},"coordonnees":{1,2},
     "inegalite":{1},
     "masse":{0},"equilibre":{0},"element":{0},"composition":{0},"avancement_chimie":{0},
@@ -2302,8 +2491,26 @@ def selftest():
     assert s.simplify(parse(calculate("vis_viva(100000000000,1,1)")["text"])-s.sqrt(s.Rational("6.67430")))==0
     for invalid in ["circuit_noeuds(3,[[1,0,10]],[[1,0,10]],[])","circuit_noeuds(2,[],[[1,0,1],[1,0,2]],[])","circuit_noeuds(2,[[1,0,0]],[],[])","carnot(300,600)","energie_relativiste(1,c)","propagation(1/x,[x],[0],[1])"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    organic={
+        'molecule("CCO")':"C2H6O",'molecule("CC(=O)O")':"C2H4O2",
+        'molecule("C1CCCCC1")':"C6H12",'molecule("C#C")':"C2H2",
+        'molecule("CC(=O)OCC")':"C4H8O2",'molecule_nom("éthanol")':"C2H6O",
+        'insaturation("C6H6")':"4",'isomeres_formule("CCO","COC")':"Même formule : C2H6O",
+        "gibbs(10000,20,300)":"4000","constante_equilibre(0,300)":"1",
+        "van_t_hoff(2,1000,300,300)":"2","arrhenius(10,0,300)":"10",
+        "cinetique_ordre(1,1,1,2)":"1/2","cinetique_ordre(1,2,1,0)":"0"
+    }
+    for expression,expected in organic.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert "Alcool" in calculate('molecule("CCO")')["table"]["rows"][6][1]
+    assert "Ester" in calculate('molecule("CC(=O)OCC")')["table"]["rows"][6][1]
+    assert len(calculate('molecule("C1CCCCC1")')["molecule"]["bonds"])==6
+    assert abs(float(calculate("solubilite(1e-10,[1,1])")["text"])-1e-5)<1e-14
+    assert abs(float(calculate("solubilite_ion_commun(1e-10,[1,1],[0.1,0])")["text"])-1e-9)<1e-15
+    for invalid in ['molecule("c1ccccc1")','molecule("C(C)(C)(C)(C)C")','molecule("C1CC")','molecule("[NH4+]")','molecule("C()")','insaturation("CH8")',"solubilite(0,[1,1])","gibbs(1,1,0)","cinetique_ordre(1,1,1,3)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+14
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
