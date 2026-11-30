@@ -1289,7 +1289,168 @@ def integrale_num(expr,x,a,b,n=s.Integer(100)):
     return result(s.Float(fine,15),["Règle de Simpson composite : pas h, poids 1,4,2,…,4,1.",f"Approximation avec {n} subdivisions : {coarse:.12g}.",f"Avec {2*n} subdivisions : {fine:.12g}.",f"Indicateur d'erreur |I₂ₙ−Iₙ|/15 : {abs(fine-coarse)/15:.6g} ; non garanti sans hypothèses de régularité."])
 
 
+
+# Calcul multivariable et équations différentielles.
+def variables_multi(variables,minimum=1,maximum=4):
+    if not isinstance(variables,list) or not minimum<=len(variables)<=maximum or any(not isinstance(v,s.Symbol) for v in variables) or len(set(variables))!=len(variables):
+        raise ValueError(f"Liste de {minimum} à {maximum} variables symboliques distinctes.")
+    return variables
+
+def scalar_multi(expr,variables):
+    if not isinstance(expr,s.Expr) or expr.free_symbols-set(variables): raise ValueError("Expression scalaire : préciser toutes les variables.")
+    return expr
+
+def vector_multi(expressions,variables,minimum=1,maximum=4):
+    if not isinstance(expressions,list) or not minimum<=len(expressions)<=maximum: raise ValueError("Liste de composantes de taille compatible.")
+    return [scalar_multi(f,variables) for f in expressions]
+
+def partielle(expr,x,n=s.S.One):
+    if not isinstance(x,s.Symbol) or not isinstance(expr,s.Expr) or n.is_Integer is not True or not 1<=n<=8: raise ValueError("Variable symbolique et ordre entier de 1 à 8.")
+    return result(s.diff(expr,x,int(n)),[f"Dériver {n} fois par rapport à {x}, les autres variables étant constantes."])
+
+def gradient(expr,variables):
+    vs=variables_multi(variables);scalar_multi(expr,vs)
+    return result(s.Matrix([s.diff(expr,v) for v in vs]),["Gradient : vecteur colonne des dérivées partielles dans l'ordre des variables."])
+
+def jacobienne(expressions,variables):
+    vs=variables_multi(variables);fs=vector_multi(expressions,vs)
+    return result(s.Matrix(fs).jacobian(vs),["Jᵢⱼ = ∂fᵢ/∂xⱼ ; une ligne par composante, une colonne par variable."])
+
+def hessienne(expr,variables):
+    vs=variables_multi(variables);scalar_multi(expr,vs)
+    return result(s.hessian(expr,vs),["Hᵢⱼ = ∂²f/∂xᵢ∂xⱼ."])
+
+def divergence(expressions,variables):
+    vs=variables_multi(variables,2,3);fs=vector_multi(expressions,vs,len(vs),len(vs))
+    return result(s.simplify(sum(s.diff(f,v) for f,v in zip(fs,vs))),["Divergence : somme des dérivées de chaque composante selon son axe. Coordonnées cartésiennes."])
+
+def rotationnel(expressions,variables):
+    vs=variables_multi(variables,3,3);a,b,c0=vector_multi(expressions,vs,3,3);x,y,z=vs
+    return result(s.Matrix([s.diff(c0,y)-s.diff(b,z),s.diff(a,z)-s.diff(c0,x),s.diff(b,x)-s.diff(a,y)]),["Rotationnel d'un champ vectoriel en coordonnées cartésiennes orientées."])
+
+def integrale_multiple(expr,variables,bounds):
+    vs=variables_multi(variables,2,3);scalar_multi(expr,vs)
+    if not isinstance(bounds,list) or len(bounds)!=len(vs) or any(not isinstance(b,list) or len(b)!=2 for b in bounds): raise ValueError("Une paire de bornes par variable, de l'intégrale intérieure à l'extérieure.")
+    value=expr;steps=[]
+    for i,(v,(a,b)) in enumerate(zip(vs,bounds)):
+        for edge in (a,b): scalar_multi(edge,vs[i+1:])
+        value=s.integrate(value,(v,a,b))
+        steps.append(f"Intégrer selon {v}, de {a} à {b} : {value}.")
+    steps.append("Intégrales itérées dans l'ordre indiqué ; vérifier la convergence et les conditions d'échange des intégrales.")
+    return result(value,steps)
+
+def points_critiques(expr,variables):
+    vs=variables_multi(variables,2,2);scalar_multi(expr,vs)
+    # Restriction aux polynômes réels rationnels pour éviter de présenter
+    # un solveur non exhaustif de systèmes transcendants comme une preuve.
+    p=s.Poly(expr,*vs)
+    if p.total_degree()>4 or any(v.is_Rational is not True for v in p.coeffs()): raise ValueError("Polynôme à deux variables, coefficients rationnels, degré maximal 4.")
+    grad=[s.diff(expr,v) for v in vs]
+    roots=s.solve_poly_system(grad,*vs)
+    if roots is None: raise ValueError("Ensemble des points critiques non déterminé.")
+    h=s.hessian(expr,vs);rows=[]
+    for root in roots:
+        if any(v.is_real is False for v in root):continue
+        if any(v.is_real is not True for v in root): raise ValueError("Réalité d'un point critique non établie.")
+        subs=dict(zip(vs,root));hv=h.subs(subs);det=s.simplify(hv.det());first=s.simplify(hv[0,0])
+        kind="Minimum local strict" if det.is_positive and first.is_positive else "Maximum local strict" if det.is_positive and first.is_negative else "Point selle" if det.is_negative else "Test hessien non concluant"
+        rows.append([str(tuple(root)),str(s.simplify(expr.subs(subs))),str(det),kind])
+    out=result(f"{len(rows)} point(s) critique(s) réel(s) trouvé(s)",["Résoudre ∇f = 0, puis examiner le déterminant de la hessienne et sa première diagonale.","Classification locale uniquement ; un test dégénéré ne conclut pas.","La résolution polynomiale symbolique peut rester incomplète pour certains systèmes."])
+    out["table"]={"headers":["Point","f","det(H)","Classification"],"rows":rows}
+    return out
+
+def edo(rhs,t,y,t0,y0):
+    variables_multi([t,y],2,2);scalar_multi(rhs,[t,y]);real(t0,"temps initial");real(y0,"condition initiale")
+    fn=s.Function("Y")(t)
+    eq=s.Eq(s.diff(fn,t),rhs.subs(y,fn))
+    solution=s.dsolve(eq,fn,ics={fn.subs(t,t0):y0})
+    steps=["Équation différentielle : "+str(eq)+".",f"Condition initiale : Y({t0}) = {y0}."]
+    if isinstance(solution,s.Equality) and solution.lhs==fn:
+        g=solution.rhs
+        steps += ["Résidu symbolique : "+str(s.simplify(s.diff(g,t)-rhs.subs(y,g)))+".","Résidu de la condition initiale : "+str(s.simplify(g.subs(t,t0)-y0))+"."]
+    else:steps.append("Solution implicite ou multiple : vérifier les branches et conditions.")
+    steps.append("Le domaine de validité et l'unicité ne sont pas établis automatiquement.")
+    return result(solution,steps)
+
+def edo2(a,b,forcing,t,t0,y0,dy0):
+    variables_multi([t]);scalar_multi(forcing,[t])
+    for v in (a,b,t0,y0,dy0):real(v,"coefficient ou condition")
+    fn=s.Function("Y")(t)
+    eq=s.Eq(s.diff(fn,t,2)+a*s.diff(fn,t)+b*fn,forcing)
+    solution=s.dsolve(eq,fn,ics={fn.subs(t,t0):y0,s.diff(fn,t).subs(t,t0):dy0})
+    steps=[f"Équation : Y″ + ({a})Y′ + ({b})Y = {forcing}.",f"Y({t0}) = {y0}, Y′({t0}) = {dy0}."]
+    if isinstance(solution,s.Equality) and solution.lhs==fn:
+        g=solution.rhs
+        steps += ["Résidu de l'équation : "+str(s.simplify(s.diff(g,t,2)+a*s.diff(g,t)+b*g-forcing))+".","Résidus initiaux : "+str((s.simplify(g.subs(t,t0)-y0),s.simplify(s.diff(g,t).subs(t,t0)-dy0)))+"."]
+    return result(solution,steps)
+
+def ode_numeric(expressions,t,variables,t0,initial,end,n,method):
+    import math
+    vs=variables_multi(variables,1,4);variables_multi([t]+vs,2,5)
+    fs=vector_multi(expressions,[t]+vs,len(vs),len(vs))
+    if not isinstance(initial,list) or len(initial)!=len(vs):raise ValueError("Une valeur initiale par composante.")
+    if n.is_Integer is not True or not 1<=n<=2000:raise ValueError("Nombre de pas entier de 1 à 2000.")
+    start,stop=float(real(t0,"temps initial")),float(real(end,"temps final"))
+    if not -1e8<=start<stop<=1e8:raise ValueError("Intervalle temporel croissant dans [-1e8,1e8].")
+    y=[float(real(v,"condition initiale")) for v in initial]
+    if any(not math.isfinite(v) or abs(v)>1e12 for v in y):raise ValueError("Conditions initiales hors limites.")
+    funcs=[s.lambdify([t]+vs,f,modules=["math"],dummify=True) for f in fs];n=int(n);step=(stop-start)/n
+    def slope(time,state):
+        try: d=[float(f(time,*state)) for f in funcs]
+        except (ValueError,TypeError,OverflowError,ZeroDivisionError):raise ValueError("Champ non défini ou non réel.")
+        if any(not math.isfinite(v) for v in d):raise ValueError("Champ non fini.")
+        return d
+    def add(a,b,factor):return [u+factor*v for u,v in zip(a,b)]
+    points=[[[start,v]] for v in y]
+    rows=[[str(0),f"{start:.10g}"]+[f"{v:.10g}" for v in y]]
+    for i in range(n):
+        time=start+i*step
+        k1=slope(time,y)
+        if method=="Euler":y=add(y,k1,step)
+        else:
+            k2=slope(time+step/2,add(y,k1,step/2));k3=slope(time+step/2,add(y,k2,step/2));k4=slope(time+step,add(y,k3,step))
+            y=[v+step*(a+2*b+2*c+d)/6 for v,a,b,c,d in zip(y,k1,k2,k3,k4)]
+        if any(not math.isfinite(v) or abs(v)>1e12 for v in y):raise ValueError("Intégration interrompue : divergence ou valeurs hors limites.")
+        time=start+(i+1)*step
+        for line,value in zip(points,y):line.append([time,value])
+        if n<=50 or (i+1)%max(1,n//40)==0 or i+1==n:rows.append([str(i+1),f"{time:.10g}"]+[f"{v:.10g}" for v in y])
+    out=result(s.Float(y[0],14) if len(y)==1 else s.Matrix([s.Float(v,14) for v in y]),[f"Méthode {method} à pas fixe : h = {step:.8g}.","Valeurs approchées au temps final. Tableau sous-échantillonné au-delà de 50 pas.","Aucun contrôle adaptatif de l'erreur ; comparer avec un pas plus petit. Les systèmes raides peuvent être instables."])
+    out["table"]={"headers":["Pas",str(t)]+[str(v) for v in vs],"rows":rows}
+    out["curves"]=[{"label":str(v),"points":line} for v,line in zip(vs,points)]
+    return out
+
+def euler_num(rhs,t,y,t0,y0,end,n):
+    return ode_numeric([rhs],t,[y],t0,[y0],end,n,"Euler")
+
+def rk4_num(rhs,t,y,t0,y0,end,n):
+    return ode_numeric([rhs],t,[y],t0,[y0],end,n,"Runge-Kutta 4")
+
+def systeme_rk4(expressions,t,variables,t0,initial,end,n):
+    return ode_numeric(expressions,t,variables,t0,initial,end,n,"Runge-Kutta 4")
+
+def laplace(expr,t,p):
+    variables_multi([t,p],2,2);scalar_multi(expr,[t])
+    value,abscissa,condition=s.laplace_transform(expr,t,p)
+    return result(value,["Transformée unilatérale : ∫₀∞ f(t)e^(−pt)dt.",f"Abscisse de convergence fournie : {abscissa}.",f"Condition fournie : {condition}."])
+
+def inverse_laplace(expr,p,t):
+    variables_multi([p,t],2,2);scalar_multi(expr,[p])
+    return result(s.inverse_laplace_transform(expr,p,t),["Transformée inverse de Laplace, convention causale de SymPy.","Heaviside et Dirac peuvent apparaître."])
+
+def fourier(expr,x,k):
+    variables_multi([x,k],2,2);scalar_multi(expr,[x])
+    return result(s.fourier_transform(expr,x,k),["Convention SymPy : F(k) = ∫ f(x)e^(−2πikx)dx sur ℝ.","Une transformée non évaluée signifie que le moteur n'a pas trouvé de forme fermée."])
+
+def inverse_fourier(expr,k,x):
+    variables_multi([k,x],2,2);scalar_multi(expr,[k])
+    return result(s.inverse_fourier_transform(expr,k,x),["Convention inverse : ∫ F(k)e^(2πikx)dk sur ℝ."])
+
+
 FUNCTIONS={
+    "partielle":partielle,"gradient":gradient,"jacobienne":jacobienne,"hessienne":hessienne,
+    "divergence":divergence,"rotationnel":rotationnel,"integrale_multiple":integrale_multiple,"points_critiques":points_critiques,
+    "edo":edo,"edo2":edo2,"euler_num":euler_num,"rk4_num":rk4_num,"systeme_rk4":systeme_rk4,
+    "laplace":laplace,"inverse_laplace":inverse_laplace,"fourier":fourier,"inverse_fourier":inverse_fourier,
     "descriptives":descriptives,"quantile":quantile,"correlation":correlation,"regression":regression,
     "normale":normal_cdf,"normale_intervalle":normal_interval,"normale_quantile":normal_quantile,
     "poisson":poisson,"binomiale_cdf":binomiale_cdf,"exponentielle":exponentielle,
@@ -1712,8 +1873,36 @@ def selftest():
     assert len(calculate("regression([1,2,3],[2,4,6])")["scatter"])==3
     for invalid in ["correlation([1,1],[2,3])","regression([1,1],[2,3])","normale_quantile(1)","ic_moyenne([1,1])","dichotomie(1/x,x,-1,1)","integrale_num(1/x,x,-1,1)","newton_num(x^2+1,x,0)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    multi={
+        "partielle(x^2*y,x)":"2*x*y",
+        "gradient(x^2+y^2,[x,y])":"Matrix([[2*x], [2*y]])",
+        "jacobienne([x*y,x+y],[x,y])":"Matrix([[y, x], [1, 1]])",
+        "hessienne(x^2+y^2,[x,y])":"Matrix([[2, 0], [0, 2]])",
+        "divergence([x,y,z],[x,y,z])":"3",
+        "rotationnel([-y,x,0],[x,y,z])":"Matrix([[0], [0], [2]])",
+        "integrale_multiple(x+y,[x,y],[[0,1],[0,1]])":"1",
+        "integrale_multiple(1,[x,y,z],[[0,1],[0,2],[0,3]])":"6",
+        "integrale_multiple(1,[x,y],[[0,y],[0,1]])":"1/2",
+        "laplace(1,t,p)":"1/p"
+    }
+    for expression,expected in multi.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert calculate("points_critiques(x^2+y^2,[x,y])")["table"]["rows"][0][-1]=="Minimum local strict"
+    assert calculate("points_critiques(x^2-y^2,[x,y])")["table"]["rows"][0][-1]=="Point selle"
+    t=s.Symbol("t");y=s.Symbol("y")
+    assert s.simplify(s.dsolve(s.Eq(s.diff(s.Function("Y")(t),t),s.Function("Y")(t)),ics={s.Function("Y")(0):1}).rhs-s.exp(t))==0
+    assert calculate("edo(y,t,y,0,1)")["text"]=="Eq(Y(t), exp(t))"
+    assert "cos(t)" in calculate("edo2(0,1,0,t,0,1,0)")["text"]
+    assert abs(float(calculate("euler_num(y,t,y,0,1,1,10)")["text"])-1.1**10)<1e-10
+    assert abs(float(calculate("rk4_num(y,t,y,0,1,1,100)")["text"])-float(s.E))<1e-8
+    assert abs(calculate("systeme_rk4([v,-y],t,[y,v],0,[1,0],1,100)")["curves"][0]["points"][-1][1]-float(s.cos(1)))<1e-8
+    assert "Heaviside" in calculate("inverse_laplace(1/p,p,t)")["text"]
+    assert calculate("fourier(exp(-pi*x^2),x,k)")["text"]=="exp(-pi*k**2)"
+    assert calculate("inverse_fourier(exp(-pi*k^2),k,x)")["text"]=="exp(-pi*x**2)"
+    for invalid in ["gradient(x+y,[x,x])","divergence([x],[x,y])","integrale_multiple(1,[x,y],[[0,x],[0,1]])","rk4_num(y,t,y,0,1,1,0)","systeme_rk4([v,-y],t,[y,v],0,[1],1,100)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
