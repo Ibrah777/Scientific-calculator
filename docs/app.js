@@ -6,6 +6,10 @@ const subjects={
   chimie:{name:"Chimie",description:"Concentrations, pH idéal, masses molaires et réactions neutres.",examples:['masse("H2SO4")','masse("Ca(OH)2")','equilibre("C3H8+O2=CO2+H2O")',"dilution(0.2,10,100)","ph(1e-3)"]},
   svt:{name:"SVT",description:"Génétique des populations, croissance et microbiologie.",examples:["hardy(0.7)","croissance(100,0.2,5)","generation(100,8)","dilution_serie(1,1/10,3)","binomiale(4,1/4,2)"]}
 };
+subjects.maths.examples.push("suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
+subjects.physique.examples.push("gaz(1,300,1)","projectile(10,45)","radioactif(80,6,2)");
+subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
+subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
 let worker,busy=false,ready=false,serial=0,pending=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
@@ -32,9 +36,31 @@ function start(){
   current.onerror=event=>{if(current!==worker)return;ready=false;busy=false;$("status").textContent="Erreur du moteur";showError(event.message);updateButtons()};
 }
 function showError(message){const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();$("graph").hidden=true}
+function mathNode(markup){
+  if(!markup)return null;
+  const parsed=new DOMParser().parseFromString('<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">'+markup+'</math>',"application/xml");
+  if(parsed.querySelector("parsererror"))return null;
+  const allowed=new Set(["math","mrow","mi","mn","mo","mtext","mfrac","msqrt","mroot","msup","msub","msubsup","mover","munder","munderover","mfenced","mtable","mtr","mtd","mspace","mstyle","mpadded","mphantom"]);
+  const ns="http://www.w3.org/1998/Math/MathML";
+  function clean(node){
+    if(node.nodeType===3)return document.createTextNode(node.textContent);
+    if(node.nodeType!==1||node.namespaceURI!==ns||!allowed.has(node.localName))return null;
+    const el=document.createElementNS(ns,node.localName);
+    for(const attr of ["display","mathvariant","stretchy","fence","separator","open","close","separators"])if(node.hasAttribute(attr))el.setAttribute(attr,node.getAttribute(attr));
+    for(const child of node.childNodes){const safe=clean(child);if(safe)el.append(safe)}
+    return el;
+  }
+  return clean(parsed.documentElement);
+}
 function display(result,expression){
   if(result.error){showError(result.error);return}
-  $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
+  const math=mathNode(result.mathml);
+  if(math && math.textContent.trim()){
+    const area=make("div","");area.className="math-result";area.append(math);
+    if(result.unit)area.append(make("span",result.unit));
+    $("result").replaceChildren(area);
+    const details=make("details","");details.append(make("summary","Texte et LaTeX"),make("pre",result.text),make("pre",result.latex||""));$("result").append(details);
+  }else $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
   $("steps").replaceChildren();
   if(result.steps?.length){const list=make("ol","");for(const step of result.steps)list.append(make("li",step));$("steps").append(make("h3","Méthode"),list)}
   $("graph").hidden=!result.points;if(result.points)draw(result.points);
