@@ -3,12 +3,20 @@ import ast
 import json
 import re
 import operator
+from html.entities import html5
 import sympy as s
 
 def result(value, steps=(), unit=""):
     renderable = isinstance(value, (s.Basic, s.MatrixBase, list, tuple, dict))
     try:
-        markup = s.printing.mathml(value, printer="presentation") if renderable else ""
+        math_value = s.Tuple(*value) if isinstance(value,(list,tuple)) and all(isinstance(item,s.Basic) for item in value) else value
+        markup = s.printing.mathml(math_value, printer="presentation") if renderable else ""
+        # SymPy utilise des entités HTML comme &pi; non définies en XML.
+        def numeric_entity(match):
+            name=match.group(1)
+            chars=html5.get(name+";")
+            return "".join(f"&#{ord(char)};" for char in chars) if chars else match.group(0)
+        markup=re.sub(r"&([A-Za-z][A-Za-z0-9]+);",numeric_entity,markup)
     except (TypeError, ValueError, NotImplementedError, AttributeError):
         markup = ""
     return {"text": str(value), "pretty": s.pretty(value) if renderable else str(value),
@@ -327,10 +335,11 @@ def selftest():
     for expression, expected in more.items():
         assert calculate(expression)["text"]==expected,expression
     assert "<mfrac>" in calculate("1/3")["mathml"]
+    assert "&#960;" in calculate("pi")["mathml"]
     assert "moyenne = 2" in calculate("stats([1,2,3])")["text"]
     assert float(calculate("gaz(1,300,1)")["text"])>2494
     assert abs(float(calculate("projectile(10,45)")["text"])-10.19716)<0.001
-    return len(cases)+6+len(more)+4
+    return len(cases)+6+len(more)+5
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
