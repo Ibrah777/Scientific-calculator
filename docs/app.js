@@ -169,6 +169,11 @@ $("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const e
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
 $("problemExample").onchange=()=>{const v=$("problemExample").value;if(!v)return;$("inputMode").value="francais";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=v;$("expression").focus();$("problemExample").value=""};
+subjects.maths.examples.push('equation_rationnelle("(x^2-1)/(x-1)","2",x)','inequation_rationnelle("1/x",">","0",x)',"systeme_lineaire([x+y-3,x-y-1],[x,y])","systeme_quadratique([x^2+y^2-5,x-y-1],[x,y])");
+subjects.chimie.examples.push('reaction_masses("H2+O2=H2O",[4.032,31.998,0])');
+frenchExamples.physique.push("Calcule intensité | puissance | énergie électrique ; tension = 12 V ; resistance = 6 ohm ; durée = 2 min","Calcule pression ; force = 100 N ; surface = 2 m^2");
+frenchExamples.chimie.push("Calcule concentration finale ; concentration initiale = 2 mol/L ; volume initial = 10 mL ; volume final = 100 mL");
+frenchExamples.svt.push("Calcule âge isotopique en an ; fraction restante = 25 % ; demi-vie = 5730 an");
 showSubject("maths");renderHistory();
 const referenceCommand=new URLSearchParams(location.search).get("commande");
 if(referenceCommand&&referenceCommand.length<=500){$("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=referenceCommand}

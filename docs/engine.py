@@ -2370,6 +2370,8 @@ def problem_field(text):
 
 def problem_convert(value,unit,target):
     unit=unit.strip().replace("−","-").replace("°C","degC")
+    if unit=="%":unit="pct"
+    if target.strip()=="%":target="pct"
     aliases={"litre":"L","litres":"L","l":"L","ml":"mL","km/h":"km/h","kΩ":"kohm","kΩ":"kohm","Ω":"ohm","ohms":"ohm","seconde":"s","secondes":"s","minutes":"min","heure":"h","heures":"h","kg/m³":"kg/m^3"}
     unit=aliases.get(unit,unit)
     # Δ°C = ΔK, uniquement pour une différence de température.
@@ -2386,6 +2388,10 @@ def problem_value(number):
 
 def problem_domain(key,value):
     real(value,key)
+    if key in ("fraction restante","frequence relative") and not 0<=value<=1:raise ValueError(key+" doit être comprise entre 0 et 1.")
+    if key=="fraction restante" and value==0:raise ValueError("Fraction restante strictement positive.")
+    if key in ("effectif total","effectif observe") and value.is_Integer is not True:raise ValueError("Effectif entier requis.")
+    if key in ("volume initial","volume final","surface","periode","demi vie","effectif total") and value<=0:raise ValueError(key+" doit être strictement positif.")
     if key in ("force","acceleration","tension","intensite","puissance","energie electrique","chaleur","variation de temperature"):return
     if key in ("masse","masse molaire","volume","volume objet","resistance","duree","frequence","longueur d'onde","capacite thermique massique","gravite") and value<=0:raise ValueError(key+" doit être strictement positif.")
     if value<0:raise ValueError(key+" doit être positif ou nul.")
@@ -2451,8 +2457,12 @@ def probleme(text):
         known[key]=value
         rows.append([key,raw+" "+unit,str(value)+" "+PROBLEM_FIELDS[key][0]])
     if not known:raise ValueError("Ajouter des données après un point-virgule, avec unités.")
+    if "volume initial" in known and "volume final" in known and known["volume final"]<known["volume initial"]:raise ValueError("Dilution : le volume final doit être au moins égal au volume initial.")
+    if "effectif observe" in known and "effectif total" in known and known["effectif observe"]>known["effectif total"]:raise ValueError("Effectif observé supérieur à l’effectif total.")
     if target in known:raise ValueError("La grandeur cherchée est déjà fournie ; préciser l'inconnue.")
     value,chain=problem_solve(target,known)
+    if target=="volume final" and "volume initial" in known and value<known["volume initial"]:raise ValueError("Ce résultat correspond à une concentration, pas à une dilution.")
+    if target=="volume initial" and "volume final" in known and value>known["volume final"]:raise ValueError("Ce résultat ne correspond pas à une dilution.")
     final=problem_convert(value,target_unit,output_unit)
     steps=["Identifier l'inconnue : "+target+".","Convertir chaque donnée vers l'unité utilisée par sa relation."]
     for key,formula,deps,vals,answer in chain:
@@ -2494,7 +2504,221 @@ def phrase_scientifique(text):
 MASSES.clear()
 MASSES.update({"H":"1.0080","He":"4.0026","Li":"6.94","Be":"9.0122","B":"10.81","C":"12.011","N":"14.007","O":"15.999","F":"18.998","Ne":"20.180","Na":"22.990","Mg":"24.305","Al":"26.982","Si":"28.085","P":"30.974","S":"32.06","Cl":"35.45","Ar":"39.95","K":"39.098","Ca":"40.078","Sc":"44.956","Ti":"47.867","V":"50.942","Cr":"51.996","Mn":"54.938","Fe":"55.845","Co":"58.933","Ni":"58.693","Cu":"63.546","Zn":"65.38","Ga":"69.723","Ge":"72.630","As":"74.922","Se":"78.971","Br":"79.904","Kr":"83.798","Rb":"85.468","Sr":"87.62","Y":"88.906","Zr":"91.222","Nb":"92.906","Mo":"95.95","Ru":"101.07","Rh":"102.91","Pd":"106.42","Ag":"107.87","Cd":"112.41","In":"114.82","Sn":"118.71","Sb":"121.76","Te":"127.60","I":"126.90","Xe":"131.29","Cs":"132.91","Ba":"137.33","La":"138.91","Ce":"140.12","Pr":"140.91","Nd":"144.24","Sm":"150.36","Eu":"151.96","Gd":"157.25","Tb":"158.93","Dy":"162.50","Ho":"164.93","Er":"167.26","Tm":"168.93","Yb":"173.05","Lu":"174.97","Hf":"178.49","Ta":"180.95","W":"183.84","Re":"186.21","Os":"190.23","Ir":"192.22","Pt":"195.08","Au":"196.97","Hg":"200.59","Tl":"204.38","Pb":"207.2","Bi":"208.98","Th":"232.04","Pa":"231.04","U":"238.03"})
 
+# Phase 4 : résolution rationnelle avec conservation du domaine de la saisie.
+def rational_input(text,x):
+    if not isinstance(x,s.Symbol) or not isinstance(text,str) or not 1<=len(text)<=180:raise ValueError("Expression rationnelle textuelle et variable attendues.")
+    text=text.strip().replace("^","**").replace("−","-").replace("×","*").replace("÷","/")
+    tree=ast.parse(text,mode="eval")
+    if sum(1 for _ in ast.walk(tree))>80:raise ValueError("Expression rationnelle trop complexe.")
+    excluded=s.S.EmptySet
+    def zeros(expr):
+        nonlocal excluded
+        num=s.cancel(expr).as_numer_denom()[0]
+        if num==0:raise ValueError("Dénominateur identiquement nul.")
+        p=s.Poly(num,x)
+        if p.degree()>6:raise ValueError("Degré maximal 6.")
+        excluded=s.Union(excluded,s.solveset(num,x,domain=s.S.Reals))
+    def visit(n):
+        if isinstance(n,ast.Constant) and type(n.value) in (int,float):
+            raw=ast.get_source_segment(text,n)
+            if len(raw)>25 or re.search(r"[eE]",raw):raise ValueError("Constante décimale simple attendue.")
+            return s.Rational(raw)
+        if isinstance(n,ast.Name) and n.id==str(x):return x
+        if isinstance(n,ast.UnaryOp) and isinstance(n.op,(ast.UAdd,ast.USub)):
+            v=visit(n.operand);return -v if isinstance(n.op,ast.USub) else v
+        if isinstance(n,ast.BinOp) and type(n.op) in OPS:
+            a,b=visit(n.left),visit(n.right)
+            if isinstance(n.op,ast.Div):zeros(b)
+            if isinstance(n.op,ast.Pow):
+                if b.is_Integer is not True or abs(b)>6:raise ValueError("Puissance entière entre −6 et 6.")
+                if b<0:zeros(a)
+            if isinstance(n.op,ast.Pow) and a.is_Rational and abs(int(b))*(int(abs(a.p)).bit_length()+int(a.q).bit_length())>12000:raise ValueError("Coefficient trop volumineux.")
+            out=s.cancel(OPS[type(n.op)](a,b))
+            num,den=out.as_numer_denom()
+            for z in (num,den):
+                p=s.Poly(z,x)
+                if p.degree()>6:raise ValueError("Degré maximal 6 à chaque étape.")
+                if any(not v.is_Rational or int(abs(v.p)).bit_length()+int(v.q).bit_length()>12000 for v in p.coeffs()):raise ValueError("Coefficients rationnels de taille limitée.")
+            return out
+        raise ValueError("Expression rationnelle : nombres, variable, parenthèses et opérations arithmétiques uniquement.")
+    expr=visit(tree.body)
+    return expr,excluded
+
+def equation_rationnelle(lhs,rhs,x):
+    a,ex1=rational_input(lhs,x);b,ex2=rational_input(rhs,x)
+    excluded=s.Union(ex1,ex2);domain=s.Complement(s.S.Reals,excluded)
+    num,den=s.cancel(a-b).as_numer_denom()
+    roots=s.solveset(num,x,domain=domain)
+    out=lesson(roots,[f"Domaine de la saisie : R privé de {excluded}.",f"Ramener au même membre : ({num})/({den}) = 0.",f"Résoudre le numérateur nul : {num} = 0.",f"Intersections avec le domaine autorisé : {roots}."],["Identifier tous les dénominateurs avant de simplifier.","Une fraction est nulle si son numérateur est nul et son dénominateur non nul."],["Les exclusions des deux membres sont conservées avant simplification."])
+    out["table"]={"headers":["Élément","Valeur"],"rows":[["Valeurs interdites",str(excluded)],["Domaine",str(domain)],["Solutions",str(roots)]]}
+    return out
+
+def inequation_rationnelle(lhs,op,rhs,x):
+    a,ex1=rational_input(lhs,x);b,ex2=rational_input(rhs,x)
+    operators={"<":s.Lt,"<=":s.Le,">":s.Gt,">=":s.Ge,"!=":s.Ne}
+    if op not in operators:raise ValueError("Opérateur <, <=, >, >= ou !=.")
+    f=s.cancel(a-b);domain=s.Complement(s.S.Reals,s.Union(ex1,ex2))
+    t=s.Dummy("t",real=True);relation=operators[op](f.subs(x,t),0)
+    roots=s.S.Reals if relation==s.true else s.EmptySet if relation==s.false else s.solve_univariate_inequality(relation,t,relational=False)
+    roots=s.Intersection(roots,domain)
+    return lesson(roots,[f"Domaine avant simplification : {domain}.",f"Étudier le signe de {f} {op} 0.",f"Intersection avec le domaine initial : {roots}."],["Repérer les zéros et les pôles, puis étudier les signes."],["Les valeurs interdites de la saisie restent exclues."])
+
+def systeme_lineaire(equations,variables):
+    if not isinstance(equations,list) or not 1<=len(equations)<=8 or not isinstance(variables,list) or not 1<=len(variables)<=5 or any(not isinstance(v,s.Symbol) for v in variables) or len(set(variables))!=len(variables):raise ValueError("1 à 8 expressions égales à zéro, 1 à 5 inconnues distinctes.")
+    if any(not isinstance(e,s.Expr) or e.free_symbols-set(variables) for e in equations):raise ValueError("Expressions à coefficients numériques uniquement.")
+    try:a,b=s.linear_eq_to_matrix(equations,variables)
+    except Exception as error:raise ValueError("Système non linéaire ou non pris en charge.") from error
+    for v in list(a)+list(b):real(v,"coefficient")
+    augmented=a.row_join(b);reduced,pivots=augmented.rref()
+    roots=s.linsolve((a,b),variables)
+    rank=a.rank();rank_aug=augmented.rank()
+    status="incompatible" if rank<rank_aug else "unique" if rank==len(variables) else "paramétré"
+    out=lesson(roots,[f"Construire [A|b] : {augmented}.",f"Forme échelonnée réduite : {reduced}.",f"Rang A = {rank} ; rang augmenté = {rank_aug}.",f"Système {status}.",f"Solutions dans l'ordre {variables} : {roots}."],["Écrire chaque équation sous la forme ax+by+…=c.","Comparer les rangs après élimination."],["Les expressions sont celles obtenues après simplification ; les domaines initiaux doivent être contrôlés séparément."])
+    out["table"]={"headers":["Diagnostic","Valeur"],"rows":[["Inconnues",", ".join(map(str,variables))],["Rang",str(rank)],["Rang augmenté",str(rank_aug)],["Type",status],["Solutions",str(roots)]]}
+    return out
+
+def systeme_quadratique(equations,variables):
+    if not isinstance(equations,list) or len(equations)!=2 or not isinstance(variables,list) or len(variables)!=2 or any(not isinstance(v,s.Symbol) for v in variables) or variables[0]==variables[1]:raise ValueError("Deux équations et deux inconnues distinctes.")
+    for expr in equations:
+        if not isinstance(expr,s.Expr) or expr.free_symbols-set(variables):raise ValueError("Coefficients numériques attendus.")
+        p=s.Poly(expr,*variables)
+        if p.total_degree()>2:raise ValueError("Degré total maximal 2.")
+        for v in p.coeffs():
+            if v.is_Rational is not True:raise ValueError("Coefficients rationnels requis.")
+    gb=s.groebner(equations,*variables)
+    if list(gb)==[1]:roots=s.EmptySet
+    elif not gb.is_zero_dimensional:raise ValueError("Système à dimension positive : utiliser une paramétrisation spécialisée.")
+    else:
+        raw=s.solve_poly_system(equations,*variables,strict=True)
+        if raw is None:raise ValueError("Solutions explicites non disponibles.")
+        if any(any(v.is_real is None for v in root) for root in raw):raise ValueError("Réalité de certaines racines indéterminée.")
+        roots=s.FiniteSet(*(s.Tuple(*root) for root in raw if all(v.is_real is True for v in root)))
+    checks=[]
+    for root in roots:
+        residuals=[s.simplify(e.subs(dict(zip(variables,root)),simultaneous=True)) for e in equations]
+        if any(r!=0 for r in residuals):raise ValueError("Vérification symbolique des solutions non concluante.")
+        checks.append(f"{root} : résidus nuls.")
+    return lesson(roots,[f"Base de Gröbner : {list(gb)}.","Résoudre le système polynomial de dimension zéro, puis retenir uniquement les solutions réelles.",f"Solutions dans l'ordre {variables} : {roots}."],["Éliminer une inconnue, résoudre puis substituer."],checks or ["Aucune solution réelle trouvée dans le système traité."])
+
+def reaction_masses(equation,masses):
+    left,right,coefs,_=split_reaction(equation)
+    formulas=left+right
+    if not isinstance(masses,list) or len(masses)!=len(formulas):raise ValueError("Une masse initiale en grammes par espèce, produits compris.")
+    molar=[]
+    for formula,m in zip(formulas,masses):
+        nonnegative(m,"masse initiale")
+        counts,charge=species(formula)
+        if not counts or charge or any(k not in MASSES for k in counts):raise ValueError("Espèces moléculaires neutres avec masses atomiques disponibles uniquement.")
+        molar.append(sum(s.Rational(MASSES[k])*n for k,n in counts.items()))
+    initial=[m/M for m,M in zip(masses,molar)]
+    signed=[-c if i<len(left) else c for i,c in enumerate(coefs)]
+    xi=min(n/(-a) for n,a in zip(initial,signed) if a<0)
+    final=[n+a*xi for n,a in zip(initial,signed)]
+    final_m=[n*M for n,M in zip(final,molar)]
+    limiting=[formula for formula,a,n in zip(formulas,signed,final) if a<0 and n==0]
+    out=lesson(xi,["Équilibrer : "+equilibre_chimie(equation)["text"]+".","Calculer les masses molaires, puis n = m/M.",f"Avancement maximal ξ = {xi} mol ; réactifs limitants : {', '.join(limiting)}.","Calculer les masses finales à partir de nᵢ = nᵢ₀ + νᵢξ."],["Convertir toutes les masses en quantités de matière.","Comparer nᵢ₀/|νᵢ| pour les réactifs."],[f"Bilan des masses : {s.simplify(sum(final_m)-sum(masses))} g (valeurs nominales)."],"mol")
+    out["table"]={"headers":["Espèce","M (g/mol)","n initial (mol)","n final (mol)","m final (g)"],"rows":[[a,str(b),str(c),str(d),str(e)] for a,b,c,d,e in zip(formulas,molar,initial,final,final_m)]}
+    return out
+
+def problemes(text):
+    if not isinstance(text,str) or len(text)>450:raise ValueError("Énoncé de 450 caractères maximum.")
+    head,sep,tail=text.partition(";")
+    if not sep:raise ValueError("Format : Calcule grandeur | grandeur ; données.")
+    first=re.fullmatch(r"\s*(?:calcule|calculer|trouve|détermine|déterminer)\s+(.+)",head,re.I)
+    if not first:raise ValueError("Commencer par Calcule.")
+    targets=[t.strip() for t in first[1].split("|")]
+    if not 2<=len(targets)<=4 or any(not t for t in targets):raise ValueError("Deux à quatre cibles séparées par |.")
+    rows=[];steps=[];checks=[]
+    for target in targets:
+        out=probleme("Calcule "+target+" ; "+tail)
+        rows.append([target,out["text"],out["unit"]])
+        steps.append("Objectif : "+target)
+        steps.extend(out["steps"])
+        checks.extend(out.get("checks",[]))
+    result0=lesson("Résolution de "+str(len(targets))+" objectifs",steps,["Résoudre d'abord les grandeurs intermédiaires utiles aux autres cibles."],list(dict.fromkeys(checks)))
+    result0["table"]={"headers":["Objectif","Résultat","Unité"],"rows":rows}
+    return result0
+
+def reponse_numerique(expected,answer,source,target,tolerance=s.Rational("0.001")):
+    real(expected,"valeur attendue");real(answer,"réponse");nonnegative(tolerance,"tolérance relative")
+    if tolerance>s.Rational("0.1"):raise ValueError("Tolérance relative maximale de 10 %.")
+    converted=problem_convert(answer,source,target)
+    delta=s.Abs(converted-expected)
+    limit=tolerance*s.Abs(expected)
+    status=bool(delta<=limit)
+    out=lesson("Correct" if status else "À corriger",[f"Réponse convertie : {converted} {target}.",f"Valeur de référence : {expected} {target}.",f"Écart absolu : {delta} ; seuil : {limit}."],["Vérifier les unités et conserver la précision jusqu'à la fin."],["Tolérance relative explicite ; valeur de référence nulle : égalité exacte."])
+    out["correct"]=status
+    return out
+
+
+PROBLEM_FIELDS.update({
+    "volume initial":("L","Vi"),"volume final":("L","Vf"),
+    "concentration initiale":("mol/L","Ci"),"concentration finale":("mol/L","Cf"),
+    "pression":("Pa","p"),"surface":("m^2","S"),"profondeur":("m","z"),
+    "pression reference":("Pa","p0"),"duree aller retour":("s","dt"),
+    "periode":("s","T"),"charge electrique":("C","q"),
+    "hauteur":("m","h"),"energie potentielle":("J","Ep"),
+    "fraction restante":("1","f"),"demi vie":("s","t12"),"age isotopique":("s","age"),
+    "effectif total":("1","N"),"effectif observe":("1","nobs"),"frequence relative":("1","pobs"),
+})
+PROBLEM_ALIASES.update({"pression de reference":"pression reference","temps aller retour":"duree aller retour","demi-vie":"demi vie","age":"age isotopique","masse volumique du fluide":"masse volumique"})
+PROBLEM_RULES.extend([
+    ("concentration finale",("concentration initiale","volume initial","volume final"),"Cf = Ci × Vi/Vf (dilution sans perte)",lambda c,vi,vf:c*vi/vf),
+    ("concentration initiale",("concentration finale","volume initial","volume final"),"Ci = Cf × Vf/Vi",lambda c,vi,vf:c*vf/vi),
+    ("volume final",("concentration initiale","volume initial","concentration finale"),"Vf = Ci × Vi/Cf",lambda ci,vi,cf:ci*vi/cf),
+    ("volume initial",("concentration finale","volume final","concentration initiale"),"Vi = Cf × Vf/Ci",lambda cf,vf,ci:cf*vf/ci),
+    ("pression",("force","surface"),"p = F/S (force normale uniforme)",lambda f,a:f/a),
+    ("force",("pression","surface"),"F = p × S (force normale uniforme)",lambda p,a:p*a),
+    ("surface",("force","pression"),"S = F/p",lambda f,p:f/p),
+    ("pression",("pression reference","masse volumique","gravite","profondeur"),"p = p₀ + ρgz (fluide incompressible au repos)",lambda p,r,g,z:p+r*g*z),
+    ("profondeur",("pression","pression reference","masse volumique","gravite"),"z = (p−p₀)/(ρg)",lambda p,p0,r,g:(p-p0)/(r*g)),
+    ("profondeur",("vitesse","duree aller retour"),"z = v × Δt/2 (écho, vitesse constante)",lambda v,t:v*t/2),
+    ("periode",("frequence",),"T = 1/f",lambda f:1/f),
+    ("frequence",("periode",),"f = 1/T",lambda t:1/t),
+    ("charge electrique",("intensite","duree"),"q = I × t (courant constant)",lambda i,t:i*t),
+    ("energie potentielle",("masse","gravite","hauteur"),"Ep = mgh (champ uniforme, référence h=0)",lambda m,g,h:m*g*h),
+    ("age isotopique",("fraction restante","demi vie"),"âge = −t½ ln(f)/ln(2) (système fermé)",lambda f,t:-t*s.log(f)/s.log(2)),
+    ("fraction restante",("age isotopique","demi vie"),"f = 2^(−âge/t½)",lambda t,h:2**(-t/h)),
+    ("frequence relative",("effectif observe","effectif total"),"fréquence = n/N",lambda n,N:n/N),
+    ("effectif observe",("frequence relative","effectif total"),"n = fréquence × N",lambda f,N:f*N),
+])
+
+# Unités supplémentaires ; année julienne conventionnelle, et pourcentage sans dimension.
+unit("an",31557600,UNITS["s"][1])
+unit("ka",31557600000,UNITS["s"][1])
+unit("Ma",31557600000000,UNITS["s"][1])
+unit("pct","0.01",D0)
+
+def corriger_exercice(command,answer,source,target,kind="numerique"):
+    if not isinstance(command,str) or not isinstance(answer,str) or len(command)>450 or len(answer)>180:raise ValueError("Commande ou réponse trop longue.")
+    if kind=="polynome":
+        reference=calculate(command)
+        expected=parse(reference["text"]);provided=parse(answer)
+        if not isinstance(expected,s.Expr) or not isinstance(provided,s.Expr) or (expected.free_symbols|provided.free_symbols)-{s.Symbol("x")}:raise ValueError("Réponse polynomiale en x attendue.")
+        for expr in (expected,provided):
+            if expr.is_polynomial(s.Symbol("x")) is not True:raise ValueError("Polynôme attendu.")
+        # Restriction supplémentaire : la grammaire rationnelle conserve les éventuels trous de domaine.
+        supplied,excluded=rational_input(answer,s.Symbol("x"))
+        if excluded!=s.EmptySet:raise ValueError("La réponse contient une valeur interdite.")
+        ok=s.expand(expected-supplied)==0
+        out=lesson("Correct" if ok else "À corriger",["Comparer les coefficients des deux polynômes après développement."],["Développer et réduire les termes de même degré."],["Équivalence polynomiale exacte."])
+        out["correct"]=bool(ok)
+        return out
+    if kind!="numerique":raise ValueError("Type de réponse inconnu.")
+    expected=calculate(command)
+    v=parse(expected["text"])
+    if not isinstance(v,s.Expr) or v.free_symbols:raise ValueError("Résultat de référence non scalaire.")
+    # La réponse est une expression arithmétique numérique, sans appel de fonction.
+    a,excluded=rational_input(answer,s.Symbol("x"))
+    if a.free_symbols or excluded!=s.EmptySet:raise ValueError("Réponse numérique attendue.")
+    if expected.get("unit"):
+        v=problem_convert(v,expected["unit"],target)
+    return reponse_numerique(v,a,source,target,s.Rational("0.001"))
+
+
 FUNCTIONS={
+    "corriger_exercice":corriger_exercice,
+    "equation_rationnelle":equation_rationnelle,"inequation_rationnelle":inequation_rationnelle,"systeme_lineaire":systeme_lineaire,"systeme_quadratique":systeme_quadratique,"reaction_masses":reaction_masses,"problemes":problemes,"reponse_numerique":reponse_numerique,
     "probleme":probleme,
     "constante":constante,"planete":planete,
     "alignement":alignement,"orf":orf,"proteine":proteine,"kmers":kmers,
@@ -2564,6 +2788,8 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "corriger_exercice":{0,1,2,3,4},
+    "equation_rationnelle":{0,1},"inequation_rationnelle":{0,1,2},"reaction_masses":{0},"problemes":{0},"reponse_numerique":{2,3},
     "probleme":{0},
     "constante":{0},"planete":{0,1},
     "alignement":{0,1,2},"orf":{0},"proteine":{0},"kmers":{0},
@@ -2738,7 +2964,7 @@ def dispatch(text,mode="auto"):
     natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|détermine|déterminer|quel|quelle|un|une|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
     if mode=="auto" and re.match(r"^\s*l[’\'](?:int[ée]grale|[âa]ge)\s",text,re.I): natural=True
     if not natural: return calculate(text)
-    if ";" in text and re.match(r"^\s*(?:calcule|calculer|trouve|détermine|déterminer)\s",text,re.I):return probleme(text)
+    if ";" in text and re.match(r"^\s*(?:calcule|calculer|trouve|détermine|déterminer)\s",text,re.I):return problemes(text) if "|" in text.split(";",1)[0] else probleme(text)
     phrase=phrase_scientifique(text)
     if phrase is not None:return phrase
     command=interpret_fr(text)

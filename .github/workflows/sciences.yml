@@ -15,6 +15,11 @@ jobs:
       - run: python -m py_compile docs/engine.py
       - run: python docs/engine.py
       - run: python tests/reference_engine.py
+      - run: python tests/advanced_solver.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tests/exercise_engine.py
       - name: Diagnostic des échecs Python
         if: failure()
         run: python tests/diagnose_engine.py
@@ -32,6 +37,7 @@ jobs:
       - run: node tests/knowledge.test.js
       - run: node tests/notebook.test.js
       - run: node tests/studio.test.js
+      - run: node tests/exercise.test.js
 
   navigateur:
     runs-on: ubuntu-24.04

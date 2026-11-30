@@ -37,6 +37,15 @@ const server=http.createServer((req,res)=>{
     await page.waitForFunction(()=>document.getElementById("nbStatus").textContent==="Exécution terminée",null,{timeout:180000});
     assert.match(await page.locator("#nbCells").innerText(),/2880/);
     console.log("OK notebook : variables, calculs et graphique");
+    await go("exercices.html");await page.locator("#exSubject").selectOption("Physique");await page.locator("#exType").selectOption("force");
+    const question=await page.locator("#exQuestion").innerText(),match=question.match(/de (\d+) kg .* de (\d+) m\/s²/);
+    assert.ok(match,question);
+    await page.waitForFunction(()=>!document.getElementById("exCheck").disabled,null,{timeout:120000});
+    await page.locator("#exAnswer").fill(String(Number(match[1])*Number(match[2])));
+    await page.locator("#exCheck").click();await page.waitForFunction(()=>document.getElementById("exFeedback").textContent==="Réponse correcte.",null,{timeout:60000});
+    assert.match(await page.locator("#exStats").innerText(),/1 \/ 1/);
+    await page.locator("#exReveal").click();await page.locator("#exCorrection").waitFor({state:"visible",timeout:60000});
+    console.log("OK entraînement réel : génération, correction et progression");
     await page.setViewportSize({width:390,height:844});await go("studio.html");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Débordement horizontal sur mobile");
     await page.evaluate(async()=>{await navigator.serviceWorker.ready});await page.reload();
