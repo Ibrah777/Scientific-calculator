@@ -974,8 +974,20 @@ CONSTANTS={"pi":s.pi,"e":s.E,"I":s.I,"inf":s.oo,"c":s.Integer(299792458),
     "NA":s.Integer(602214076)*10**15,"h":s.Rational("6.62607015e-34")}
 OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv,ast.Pow:operator.pow}
 
+# Les fonctions SymPy peuvent interpréter des chaînes via sympify.
+# Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
+TEXT_ARGS={
+    "masse":{0},"equilibre":{0},"element":{0},"composition":{0},"avancement_chimie":{0},
+    "convertir":{1,2},"dimension":{0},"resistances":{1},"adn":{0},"croisement":{0,1},
+    "transcription":{0,1},"traduction":{0},"mutations":{0,1},"formule":{0,1}
+}
+def numeric_tree(value):
+    return isinstance(value,(s.Basic,s.MatrixBase)) or (isinstance(value,list) and all(numeric_tree(v) for v in value))
+
 def parse(text):
-    text=text.strip().replace("×","*").replace("÷","/").replace("−","-").replace("^","**").replace("π","pi")
+    # Ne pas transformer le contenu des chaînes (unités, séquences, formules).
+    parts=re.split(r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""",text.strip())
+    text="".join(p if i%2 else p.replace("×","*").replace("÷","/").replace("−","-").replace("^","**").replace("π","pi") for i,p in enumerate(parts))
     if not text or len(text)>500: raise ValueError("Expression vide ou trop longue (500 caractères max.).")
     tree=ast.parse(text,mode="eval")
     if sum(1 for _ in ast.walk(tree))>180: raise ValueError("Expression trop complexe.")
@@ -983,6 +995,9 @@ def parse(text):
         if isinstance(node,ast.Constant):
             if type(node.value) in (int,float):
                 literal=ast.get_source_segment(text,node).replace("_","")
+                if len(literal)>100: raise ValueError("Nombre trop long.")
+                exponent=re.search(r"[eE]([+-]?\d+)$",literal)
+                if exponent and abs(int(exponent[1]))>1000: raise ValueError("Exposant décimal hors limites.")
                 return s.Rational(literal)
             if isinstance(node.value,str): return node.value
         if isinstance(node,ast.Name):
@@ -994,19 +1009,30 @@ def parse(text):
         if isinstance(node,ast.BinOp) and type(node.op) in OPS:
             a,b=visit(node.left),visit(node.right)
             if not isinstance(a,s.Expr) or not isinstance(b,s.Expr): raise ValueError("Opérandes numériques ou symboliques attendus.")
-            if isinstance(node.op,ast.Pow) and b.is_number and abs(b)>10000: raise ValueError("Exposant trop grand.")
+            if isinstance(node.op,ast.Pow) and b.is_number:
+                if b.is_finite is not True or b.is_real is not True or abs(b)>10000: raise ValueError("Exposant numérique hors limites.")
+                if a.is_Integer and b.is_Integer and b>0 and int(abs(a)).bit_length()*int(b)>100000: raise ValueError("Résultat entier trop volumineux.")
             if isinstance(node.op,ast.Div) and b==0: raise ValueError("Division par zéro.")
             return OPS[type(node.op)](a,b)
         if isinstance(node,(ast.List,ast.Tuple)): return [visit(i) for i in node.elts]
         if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in FUNCTIONS and not node.keywords:
-            return FUNCTIONS[node.func.id](*[visit(arg) for arg in node.args])
+            name=node.func.id
+            args=[visit(arg) for arg in node.args]
+            for i,arg in enumerate(args):
+                if i in TEXT_ARGS.get(name,set()):
+                    if not isinstance(arg,str): raise ValueError("Argument textuel entre guillemets attendu.")
+                elif not numeric_tree(arg):
+                    raise ValueError("Argument numérique ou symbolique attendu ; chaîne interdite ici.")
+            return FUNCTIONS[name](*args)
         raise ValueError("Syntaxe non autorisée ou fonction inconnue.")
     return visit(tree.body)
 
 def calculate(text):
     value=parse(text)
-    if isinstance(value,dict): return value
-    if isinstance(value,str): raise ValueError("Une chaîne seule n'est pas un calcul.")
+    if isinstance(value,dict):
+        if "text" in value and "steps" in value: return value
+        return result(value)
+    if not numeric_tree(value): raise ValueError("Résultat non numérique ou structure non autorisée.")
     return result(value)
 
 
@@ -1126,8 +1152,17 @@ def dispatch(text,mode="auto"):
 def calculate_json(text,mode="auto"):
     try:
         return json.dumps(dispatch(text,mode),ensure_ascii=False,allow_nan=False)
-    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError) as error:
+    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError,RecursionError,IndexError,KeyError,s.SympifyError) as error:
         return json.dumps({"error":str(error)},ensure_ascii=False)
+
+def smoke_test():
+    assert calculate("1/3+1/6")["text"]=="1/2"
+    assert calculate("derivative(x^3,x)")["text"]=="3*x**2"
+    assert calculate('convertir(90,"km/h","m/s")')["text"]=="25"
+    assert calculate('equilibre("H2+O2=H2O")')["text"]=="2 H2 + O2 → 2 H2O"
+    assert dispatch("Calcule 2,5 + 1,5")["text"]=="4"
+    assert "error" in json.loads(calculate_json('sqrt("2")'))
+    return 6
 
 def selftest():
     cases={
@@ -1260,7 +1295,12 @@ def selftest():
     assert dispatch("convertir(90,\"km/h\",\"m/s\")")["text"]=="25"
     for invalid in ["Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial","Convertis 1 kg en m","Calcule xy","Calcule la météo demain"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7
+    for invalid in ['sqrt("2")','matrix([["2"]])','solve("x+1",x)','factor("x^2-1")','2**(2**100)','1e99999']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    assert calculate('convertir(1,"m^2","cm^2")')["text"]=="10000"
+    assert calculate('masse("H2O")')["unit"]=="g/mol"
+    smoke_test()
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
