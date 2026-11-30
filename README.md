@@ -2,10 +2,11 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 1.6 Alpha (validation en cours)
+## Version 1.7 Alpha (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
+- Bio-informatique et géophysique : alignements global/local, ORF, peptides, k-mers, SIR/SEIR, Lotka-Volterra, datation père-fille, sismologie, flux thermique et équilibre radiatif.
 - Chimie organique : lecteur SMILES neutre limité, groupes fonctionnels, formules brutes, schémas de connectivité, solubilité, Gibbs, Van’t Hoff, Arrhenius et cinétique d’ordres 0–2.
 - Physique avancée : analyse nodale DC/AC, puissances complexes, électromagnétisme, fluides, Carnot, travail isotherme, vis-viva, énergie relativiste, puits quantique et propagation des incertitudes.
 - Géométrie analytique 2D/3D : produits vectoriels, distances, angles, projections, intersections, coniques et conversions de coordonnées ; constructions planes à échelles égales.
@@ -59,4 +60,4 @@ Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des lo
 
 ## Validation avant version stable
 
-La version 1.6 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
+La version 1.7 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
