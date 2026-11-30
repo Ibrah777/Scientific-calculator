@@ -2,10 +2,11 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 1.3 Alpha (validation en cours)
+## Version 1.4 Alpha (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
+- Géométrie analytique 2D/3D : produits vectoriels, distances, angles, projections, intersections, coniques et conversions de coordonnées ; constructions planes à échelles égales.
 - Calcul multivariable : gradients, jacobiennes, hessiennes, divergence, rotationnel, intégrales itérées, points critiques ; EDO symboliques, Euler/RK4, transformées de Laplace et Fourier.
 - Statistiques et numérique : régressions polynomiales, Pearson, quantiles, lois normale/binomiale/Poisson/exponentielle, intervalles de Student et Wilson, test t, Newton, dichotomie et Simpson.
 - Mathématiques avancées : inéquations réelles, domaines, complexes, racines, division polynomiale, fractions partielles, rang, Gauss-Jordan, spectre, diagonalisation, séries et tableaux de variations rationnelles.
@@ -56,4 +57,4 @@ Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des lo
 
 ## Validation avant version stable
 
-La version 1.3 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
+La version 1.4 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
