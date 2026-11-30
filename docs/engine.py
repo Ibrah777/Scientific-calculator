@@ -1628,7 +1628,166 @@ def coordonnees(point,source,target):
     return result(q.applyfunc(s.simplify),["Angles en radians. Azimut atan2(y,x), choisi égal à 0 sur l'axe vertical ou à l'origine.","Convention sphérique (r, azimut, colatitude mesurée depuis +z). À l'origine, la colatitude est fixée à 0 par convention."])
 
 
+
+# Physique avancée. Toutes les grandeurs sont en SI, sauf indication.
+def phys_real(v,name,strict=False):
+    real(v,name)
+    if strict and v<=0:raise ValueError(name+" doit être strictement positif.")
+    return v
+
+def phys_complex(v):
+    if not isinstance(v,s.Expr) or v.free_symbols or v.is_finite is not True:raise ValueError("Nombre réel ou complexe fini attendu.")
+    return v
+
+def impedance_rlc(r,l,cap,f):
+    nonnegative(r,"résistance");nonnegative(l,"inductance");nonnegative(cap,"capacité");phys_real(f,"fréquence",True)
+    w=2*s.pi*f
+    z=r+s.I*w*l
+    # cap=0 représente l'absence de condensateur en série.
+    if cap!=0:z+=1/(s.I*w*cap)
+    if z==0:raise ValueError("Impédance nulle : court-circuit idéal.")
+    return result(s.simplify(z),["Impédance série Z = R + jωL + 1/(jωC). C=0 signifie condensateur absent.",f"Module : {s.simplify(s.Abs(z))} Ω.",f"Argument : {s.arg(z)} rad."],"Ω")
+
+def circuit_noeuds(n,branches,voltages,currents):
+    # Analyse nodale modifiée. Branche [a,b,Z], source U [a,b,E],
+    # source I [a,b,J] : orientation positive de a vers b.
+    if n.is_Integer is not True or not 2<=n<=8:raise ValueError("De 2 à 8 nœuds, masse = 0.")
+    n=int(n)
+    if any(not isinstance(group,list) for group in (branches,voltages,currents)) or len(branches)+len(voltages)+len(currents)>20 or len(voltages)>5:raise ValueError("Au plus 20 branches et 5 sources de tension.")
+    def read(group,kind):
+        rows=[]
+        for row in group:
+            if not isinstance(row,list) or len(row)!=3:raise ValueError("Chaque branche est [a,b,valeur].")
+            a,b,z=row
+            if a.is_Integer is not True or b.is_Integer is not True or not 0<=a<n or not 0<=b<n or a==b:raise ValueError("Nœuds entiers distincts compris entre 0 et n−1.")
+            z=phys_complex(z)
+            if kind=="Z" and z==0:raise ValueError("Impédance nulle : utiliser une source de tension de 0 V pour un court-circuit.")
+            rows.append((int(a),int(b),z))
+        return rows
+    zs=read(branches,"Z");es=read(voltages,"E");js=read(currents,"J")
+    m=n-1;size=m+len(es);A=s.zeros(size);B=s.zeros(size,1)
+    def incidence(a,b):
+        d=s.zeros(m,1)
+        if a:d[a-1]=1
+        if b:d[b-1]=-1
+        return d
+    for a,b,z in zs:
+        d=incidence(a,b);A[:m,:m]+=d*d.T/z
+    for k,(a,b,e) in enumerate(es):
+        d=incidence(a,b);A[:m,m+k]=d;A[m+k,:m]=d.T;B[m+k,0]=e
+    for a,b,j in js:B[:m,0]-=incidence(a,b)*j
+    if A.rank()!=size:
+        if A.row_join(B).rank()>A.rank():raise ValueError("Circuit incompatible : sources ou contraintes contradictoires.")
+        raise ValueError("Circuit indéterminé : vérifier la masse, les nœuds flottants et les sources idéales.")
+    solution=(A.inv()*B).applyfunc(s.simplify)
+    v=[s.S.Zero]+list(solution[:m]);rows=[];power=s.S.Zero
+    for kind,group in (("Z",zs),("U",es),("I",js)):
+        for k,(a,b,z) in enumerate(group):
+            dv=s.simplify(v[a]-v[b])
+            i=s.simplify(dv/z) if kind=="Z" else solution[m+k] if kind=="U" else z
+            p=s.simplify(dv*s.conjugate(i));power+=p
+            rows.append([kind+str(k+1),f"{a} → {b}",str(dv),str(i),str(p)])
+    out=result(s.Matrix(v),["Analyse nodale modifiée : loi des nœuds et contraintes des sources de tension.","Résidu du système : "+str((A*solution-B).applyfunc(s.simplify))+".","Somme des puissances complexes absorbées : "+str(s.simplify(power))+".","En alternatif, saisir des phaseurs efficaces et des impédances à une fréquence commune ; S = U·conj(I). En continu, les valeurs sont réelles."])
+    out["table"]={"headers":["Branche","Sens","U (V)","I (A)","S (VA)"],"rows":rows}
+    out["checks"]=[f"V({i}) = {value} V" for i,value in enumerate(v)]
+    return out
+
+def puissance_ac(z,u):
+    z,u=phys_complex(z),phys_complex(u)
+    if z==0:raise ValueError("Impédance non nulle.")
+    i=s.simplify(u/z);p=s.simplify(u*s.conjugate(i));a=s.Abs(p)
+    out=result(p,["Phaseurs efficaces : I=U/Z, S=U·conj(I).","Convention récepteur : P>0 signifie puissance absorbée."])
+    out["table"]={"headers":["Grandeur","Valeur","Unité"],"rows":[["Courant",str(i),"A"],["Active",str(s.re(p)),"W"],["Réactive",str(s.im(p)),"var"],["Apparente",str(a),"VA"],["Facteur de puissance",str(s.simplify(s.re(p)/a)) if a!=0 else "Non défini",""]]}
+    return out
+
+def coulomb(q1,q2,r):
+    real(q1,"charge 1");real(q2,"charge 2");phys_real(r,"distance",True)
+    return result(s.Rational("8.9875517923e9")*q1*q2/r**2,["Force radiale signée entre deux charges ponctuelles dans le vide : k q₁q₂/r².","Positive : répulsion ; négative : attraction."],"N")
+
+def champ_electrique(q,r):
+    real(q,"charge");phys_real(r,"distance",True)
+    return result(s.Rational("8.9875517923e9")*q/r**2,["Composante radiale du champ d'une charge ponctuelle dans le vide."],"V/m")
+
+def force_lorentz(q,v,E,B):
+    real(q,"charge");vv,ee,bb=[geo_vec(x,3) for x in (v,E,B)]
+    return result((q*(ee+vv.cross(bb))).applyfunc(s.simplify),["Force de Lorentz : q(E+v×B), dans un même référentiel inertiel."],"N")
+
+def induction(n,flux_initial,flux_final,dt):
+    if n.is_Integer is not True or n<1:raise ValueError("Nombre de spires entier positif.")
+    real(flux_initial,"flux initial");real(flux_final,"flux final");phys_real(dt,"durée",True)
+    return result(-n*(flux_final-flux_initial)/dt,["F.é.m. moyenne : −N ΔΦ/Δt, convention de Faraday-Lenz."],"V")
+
+def hydrostatique(rho,g,h0,p0=s.S.Zero):
+    phys_real(rho,"masse volumique",True);phys_real(g,"gravité",True);nonnegative(h0,"profondeur");nonnegative(p0,"pression de référence")
+    return result(p0+rho*g*h0,["Fluide incompressible au repos : p=p₀+ρgh ; profondeur mesurée vers le bas."],"Pa")
+
+def archimede(rho,volume,g=s.Rational("9.80665")):
+    phys_real(rho,"masse volumique",True);nonnegative(volume,"volume déplacé");phys_real(g,"gravité",True)
+    return result(rho*volume*g,["Norme de la poussée d'Archimède, dirigée vers le haut : ρVg."],"N")
+
+def bernoulli(p1,rho,v1,z1,v2,z2,g=s.Rational("9.80665")):
+    nonnegative(p1,"pression absolue");phys_real(rho,"masse volumique",True);nonnegative(v1,"vitesse");nonnegative(v2,"vitesse")
+    real(z1,"altitude");real(z2,"altitude");phys_real(g,"gravité",True)
+    value=s.simplify(p1+rho*(v1*v1-v2*v2)/2+rho*g*(z1-z2))
+    if value<0:raise ValueError("Pression absolue négative : hypothèses incompatibles.")
+    return result(value,["p+½ρv²+ρgz constant le long d'une ligne de courant idéale stationnaire, sans pertes ni machine."],"Pa")
+
+def reynolds(rho,v,length,mu):
+    phys_real(rho,"masse volumique",True);nonnegative(v,"vitesse");phys_real(length,"longueur caractéristique",True);phys_real(mu,"viscosité dynamique",True)
+    return result(rho*v*length/mu,["Re=ρvL/μ, nombre sans dimension. Le régime dépend de la géométrie."])
+
+def poiseuille(dp,r,length,mu):
+    real(dp,"différence de pression");phys_real(r,"rayon",True);phys_real(length,"longueur",True);phys_real(mu,"viscosité",True)
+    return result(s.pi*r**4*dp/(8*mu*length),["Débit volumique signé, tube cylindrique, écoulement laminaire établi et fluide newtonien incompressible."],"m³/s")
+
+def carnot(th,tc):
+    phys_real(th,"température chaude",True);phys_real(tc,"température froide",True)
+    if tc>=th:raise ValueError("Température froide strictement inférieure à la température chaude.")
+    return result(1-tc/th,["Rendement maximal d'un moteur réversible de Carnot, températures absolues en kelvins."])
+
+def travail_isotherme(n,t,v1,v2):
+    phys_real(n,"quantité de matière",True);phys_real(t,"température",True);phys_real(v1,"volume initial",True);phys_real(v2,"volume final",True)
+    return result(n*s.Rational("8.31446261815324")*t*s.log(v2/v1),["Gaz parfait, transformation isotherme réversible.","Travail fourni par le gaz : W=nRT ln(V₂/V₁). Positif en expansion."],"J")
+
+def vis_viva(m,r,a):
+    phys_real(m,"masse centrale",True);phys_real(r,"distance",True);phys_real(a,"demi-grand axe",True)
+    if r>=2*a:raise ValueError("Orbite elliptique non dégénérée : r < 2a.")
+    return result(s.sqrt(s.Rational("6.67430e-11")*m*(2/r-1/a)),["Équation vis-viva, approximation à deux corps avec masse orbitante négligeable."],"m/s")
+
+def energie_relativiste(m,v):
+    phys_real(m,"masse au repos",True);nonnegative(v,"vitesse")
+    c0=s.Integer(299792458)
+    if v>=c0:raise ValueError("Vitesse strictement inférieure à c.")
+    gamma=1/s.sqrt(1-(v/c0)**2)
+    return result(s.simplify((gamma-1)*m*c0**2),["Énergie cinétique relativiste : (γ−1)mc².",f"Énergie totale : {gamma*m*c0**2} J."],"J")
+
+def puits_quantique(n,m,length):
+    if n.is_Integer is not True or n<1:raise ValueError("Nombre quantique entier positif.")
+    phys_real(m,"masse",True);phys_real(length,"largeur",True)
+    value=n*n*s.Rational("6.62607015e-34")**2/(8*m*length**2)
+    return result(value,["Particule non relativiste dans un puits de potentiel infini 1D de largeur L.",f"Énergie en eV : {s.N(value/s.Rational('1.602176634e-19'),10)}."],"J")
+
+def propagation(expr,variables,values,uncertainties):
+    vs=variables_multi(variables,1,6);scalar_multi(expr,vs)
+    if not isinstance(values,list) or not isinstance(uncertainties,list) or len(values)!=len(vs) or len(uncertainties)!=len(vs):raise ValueError("Une valeur et une incertitude-type par variable.")
+    for v in values:real(v,"valeur")
+    for u in uncertainties:nonnegative(u,"incertitude-type")
+    subs=dict(zip(vs,values));nominal=s.simplify(expr.subs(subs));real(nominal,"résultat nominal")
+    derivatives=[s.simplify(s.diff(expr,v).subs(subs)) for v in vs]
+    for v in derivatives:real(v,"coefficient de sensibilité")
+    contributions=[s.simplify((d*u)**2) for d,u in zip(derivatives,uncertainties)]
+    combined=s.simplify(s.sqrt(sum(contributions)))
+    out=result(combined,["Propagation linéarisée (premier ordre), variables indépendantes : u²(f)=Σ(∂f/∂xᵢ)²u²(xᵢ).",f"Valeur nominale : {nominal}.","Les corrélations et les effets non linéaires ne sont pas inclus."])
+    out["table"]={"headers":["Variable","Valeur","u(x)","Sensibilité","Contribution u²"],"rows":[[str(v),str(x),str(u),str(d),str(c)] for v,x,u,d,c in zip(vs,values,uncertainties,derivatives,contributions)]}
+    return out
+
+
 FUNCTIONS={
+    "impedance_rlc":impedance_rlc,"circuit_noeuds":circuit_noeuds,"puissance_ac":puissance_ac,
+    "coulomb":coulomb,"champ_electrique":champ_electrique,"force_lorentz":force_lorentz,"induction":induction,
+    "hydrostatique":hydrostatique,"archimede":archimede,"bernoulli":bernoulli,"reynolds":reynolds,"poiseuille":poiseuille,
+    "carnot":carnot,"travail_isotherme":travail_isotherme,"vis_viva":vis_viva,"energie_relativiste":energie_relativiste,
+    "puits_quantique":puits_quantique,"propagation":propagation,
     "produit_scalaire":produit_scalaire,"produit_vectoriel":produit_vectoriel,"produit_mixte":produit_mixte,
     "distance_points":distance_points,"angle_vecteurs":angle_vecteurs,"projection":projection,
     "droite_intersection":droite_intersection,"plan_droite":plan_droite,"plans_intersection":plans_intersection,
@@ -2115,8 +2274,34 @@ def selftest():
     assert len(calculate('conique("hyperbole",[0,0],2,1)')["curves"])==2
     for invalid in ["angle_vecteurs([0,0],[1,0])","produit_vectoriel([1,2],[3,4])","projection([1,2],[0,0])","cercle([0,0],0)",'coordonnees([1,2],"cartesien","spherique")']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    advanced_physics={
+        "impedance_rlc(10,0,0,50)":"10",
+        "circuit_noeuds(3,[[1,2,100],[2,0,100]],[[1,0,10]],[])":"Matrix([[0], [10], [5]])",
+        "circuit_noeuds(2,[[1,0,10]],[],[[0,1,2]])":"Matrix([[0], [20]])",
+        "circuit_noeuds(2,[[1,0,2*I]],[[1,0,10]],[])":"Matrix([[0], [10]])",
+        "puissance_ac(10,20)":"40",
+        "force_lorentz(2,[1,0,0],[0,0,0],[0,0,3])":"Matrix([[0], [-6], [0]])",
+        "induction(10,0,2,1)":"-20",
+        "hydrostatique(1000,10,2)":"20000",
+        "archimede(1000,1/10,10)":"1000",
+        "bernoulli(100000,1000,0,0,2,0)":"98000",
+        "reynolds(1000,1,1/100,1/1000)":"10000",
+        "carnot(600,300)":"1/2",
+        "travail_isotherme(1,300,1,1)":"0",
+        "energie_relativiste(1,0)":"0",
+        "propagation(x+y,[x,y],[1,2],[3,4])":"5"
+    }
+    for expression,expected in advanced_physics.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert calculate("circuit_noeuds(2,[[1,0,10]],[[1,0,10]],[])")["table"]["rows"][1][3]=="-1"
+    assert calculate("puissance_ac(2*I,10)")["text"]=="50*I"
+    assert s.simplify(parse(calculate("poiseuille(8,1,1,1)")["text"])-s.pi)==0
+    assert abs(float(parse(calculate("champ_electrique(1,1)")["text"]))-8.9875517923e9)<1e-3
+    assert float(parse(calculate("puits_quantique(1,1,1)")["text"]))>0
+    for invalid in ["circuit_noeuds(3,[[1,0,10]],[[1,0,10]],[])","circuit_noeuds(2,[],[[1,0,1],[1,0,2]],[])","circuit_noeuds(2,[[1,0,0]],[],[])","carnot(300,600)","energie_relativiste(1,c)","propagation(1/x,[x],[0],[1])"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+11
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
