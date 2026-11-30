@@ -32,3 +32,15 @@ jobs:
       - run: node tests/knowledge.test.js
       - run: node tests/notebook.test.js
       - run: node tests/studio.test.js
+
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser.test.js
