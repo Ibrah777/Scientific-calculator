@@ -21,7 +21,7 @@ Application scientifique indépendante pour les mathématiques, la physique, la 
 - Moteur pédagogique : résolution d’équations de degrés 1 et 2, dérivation par règles, primitives polynomiales, élimination de Gauss, vérifications et recherche de grandeurs dans des formules.
 - Mode apprentissage : indices à la demande, correction masquée, export texte.
 - Interpréteur français local : formulations prédéfinies, conversions, calcul symbolique, chimie et SVT ; aucun service d’IA distant.
-- Laboratoire virtuel : neuf expériences réglables, courbes interactives, mesures théoriques et export PNG/CSV.
+- Laboratoire virtuel : douze expériences réglables, courbes interactives, mesures théoriques et export PNG/CSV. Inclut la résonance RLC, l’orbite elliptique et le profil de Poiseuille.
 - Recherche des commandes par discipline.
 - PWA : guide intégré, relance du moteur, limite de temps des calculs, notification de mise à jour et cache séparé des ressources Python.
 
