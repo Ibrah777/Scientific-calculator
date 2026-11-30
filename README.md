@@ -9,7 +9,7 @@ Application scientifique indépendante pour les mathématiques, la physique, la 
 - Atelier scientifique : composition guidée d’équations, circuits par branches et molécules par atomes/liaisons ; export CSV et contrôle clavier des graphes, impression PDF des notebooks.
 - Notebooks scientifiques : cellules texte/calcul, variables exactes, exécution séquentielle, graphiques et tableaux, bibliothèque locale et import/export JSON/TXT.
 - Solveur d’énoncés contrôlés : données étiquetées avec unités, 22 relations, résolution en chaîne, données planétaires et masses molaires, phrases complètes limitées.
-- Référentiel scientifique local : 173 fiches, recherche, sources, constantes, planètes, éléments, formules et molécules ; transfert vers la calculatrice.
+- Référentiel scientifique local : 201 fiches, recherche, sources, constantes, planètes, éléments, formules et molécules ; transfert vers la calculatrice.
 - Bio-informatique et géophysique : alignements global/local, ORF, peptides, k-mers, SIR/SEIR, Lotka-Volterra, datation père-fille, sismologie, flux thermique et équilibre radiatif.
 - Chimie organique : lecteur SMILES neutre limité, groupes fonctionnels, formules brutes, schémas de connectivité, solubilité, Gibbs, Van’t Hoff, Arrhenius et cinétique d’ordres 0–2.
 - Physique avancée : analyse nodale DC/AC, puissances complexes, électromagnétisme, fluides, Carnot, travail isotherme, vis-viva, énergie relativiste, puits quantique et propagation des incertitudes.
