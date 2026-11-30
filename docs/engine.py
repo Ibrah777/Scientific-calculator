@@ -1,0 +1,251 @@
+"""Moteur scientifique : expressions autorisées, sans eval de la saisie."""
+import ast
+import json
+import re
+import operator
+import sympy as s
+
+def result(value, steps=(), unit=""):
+    return {"text": str(value), "pretty": s.pretty(value) if isinstance(value, s.Basic) else str(value),
+            "latex": s.latex(value) if isinstance(value, s.Basic) else "", "steps": list(steps), "unit": unit}
+
+def positive(x, name):
+    if x.is_real is not True or x.is_positive is not True:
+        raise ValueError(f"{name} doit être strictement positif.")
+    return x
+
+def probability(x):
+    if x.is_real is not True or not 0 <= x <= 1:
+        raise ValueError("Probabilité comprise entre 0 et 1.")
+    return x
+
+def trinome(a,b,c):
+    if a == 0:
+        raise ValueError("a doit être non nul.")
+    d = b*b-4*a*c
+    roots = s.solve(a*s.Symbol("x")**2+b*s.Symbol("x")+c,s.Symbol("x"))
+    return result(roots, [f"Discriminant : Δ = b² − 4ac = {d}",
+        "Solutions : x = (−b ± √Δ)/(2a).", "Les racines complexes sont incluses si nécessaire."])
+
+def binomiale(n,p,k):
+    probability(p)
+    if n.is_Integer is not True or k.is_Integer is not True or not 0 <= k <= n <= 10000:
+        raise ValueError("Il faut des entiers 0 ≤ k ≤ n ≤ 10 000.")
+    return result(s.binomial(n,k)*p**k*(1-p)**(n-k),
+        ["P(X = k) = C(n,k) × p^k × (1−p)^(n−k).", f"Coefficient binomial : {s.binomial(n,k)}"])
+
+def eqdiff(a,b,y0):
+    x=s.Symbol("x")
+    y=y0+b*x if a==0 else (y0+b/a)*s.exp(a*x)-b/a
+    return result(s.simplify(y), ["Équation : y′ = ay + b, y(0) = y₀.",
+        "Si a = 0 : y = y₀ + bx. Sinon : y = (y₀+b/a)e^(ax)−b/a."])
+
+def ohm(r,i):
+    positive(r,"R")
+    return result(r*i, ["U = R × I.", f"U = {r} × {i}"], "V")
+
+def cinetique(m,v):
+    positive(m,"masse")
+    return result(m*v*v/2, ["Ec = ½mv² (m en kg, v en m/s)."], "J")
+
+def onde(f,v):
+    return result(positive(v,"vitesse")/positive(f,"fréquence"), ["λ = v/f."], "m")
+
+def gravitation(m1,m2,r):
+    return result(s.Rational("6.67430e-11")*positive(m1,"m₁")*positive(m2,"m₂")/positive(r,"distance")**2,
+        ["F = Gm₁m₂/r², G ≈ 6,67430 × 10⁻¹¹ SI."], "N")
+
+def dilution(c1,v1,v2):
+    return result(positive(c1,"C₁")*positive(v1,"V₁")/positive(v2,"V₂"),
+        ["C₁V₁ = C₂V₂ ; mêmes unités de volume."], "mol/L")
+
+def ph(c):
+    return result(s.N(-s.log(positive(c,"[H₃O⁺]"),10),12),
+        ["pH = −log₁₀([H₃O⁺]/c°), approximation idéale.", "Concentration en mol/L."])
+
+def incertitude(a,b):
+    if a.is_nonnegative is not True or b.is_nonnegative is not True:
+        raise ValueError("Les incertitudes doivent être positives ou nulles.")
+    return result(s.sqrt(a*a+b*b), ["u(A ± B) = √(u(A)² + u(B)²), si indépendantes."])
+
+MASSES = { "H":"1.008","He":"4.0026","Li":"6.94","B":"10.81","C":"12.011",
+    "N":"14.007","O":"15.999","F":"18.998","Ne":"20.180","Na":"22.990",
+    "Mg":"24.305","Al":"26.982","Si":"28.085","P":"30.974","S":"32.06",
+    "Cl":"35.45","Ar":"39.948","K":"39.0983","Ca":"40.078","Cr":"51.996",
+    "Mn":"54.938","Fe":"55.845","Co":"58.933","Ni":"58.693","Cu":"63.546",
+    "Zn":"65.38","Br":"79.904","Ag":"107.8682","I":"126.90447","Ba":"137.327",
+    "Pb":"207.2","U":"238.02891" }
+
+def atoms(formula):
+    if not isinstance(formula,str) or not formula or len(formula)>100:
+        raise ValueError("Formule chimique entre guillemets, ex. \"Ca(OH)2\".")
+    tokens=re.findall(r"[A-Z][a-z]?|[0-9]+|[()]",formula)
+    if "".join(tokens)!=formula:
+        raise ValueError("Formule non reconnue (ions et hydrates non pris en charge).")
+    stack=[{}]
+    i=0
+    while i<len(tokens):
+        t=tokens[i]; i+=1
+        if t=="(":
+            stack.append({}); continue
+        if t==")":
+            if len(stack)==1 or not stack[-1]: raise ValueError("Parenthèses invalides.")
+            group=stack.pop()
+        elif re.fullmatch(r"[A-Z][a-z]?",t):
+            if t not in MASSES: raise ValueError(f"Élément non pris en charge : {t}")
+            group={t:1}
+        else: raise ValueError("Indice inattendu.")
+        n=1
+        if i<len(tokens) and tokens[i].isdigit():
+            n=int(tokens[i]); i+=1
+            if not 1<=n<=1000: raise ValueError("Indice hors limites.")
+        for e,q in group.items(): stack[-1][e]=stack[-1].get(e,0)+q*n
+    if len(stack)!=1 or not stack[0]: raise ValueError("Formule incomplète.")
+    return stack[0]
+
+def masse(formula):
+    composition=atoms(formula)
+    terms=[s.Rational(MASSES[e])*n for e,n in composition.items()]
+    return result(s.N(sum(terms),10), [f"{e} : {n} × {MASSES[e]}" for e,n in composition.items()], "g/mol")
+
+def equilibre(equation):
+    if not isinstance(equation,str) or len(equation)>220 or equation.count("=")!=1:
+        raise ValueError("Exemple : equilibre(\"C3H8+O2=CO2+H2O\").")
+    left,right=([f.strip() for f in side.split("+")] for side in equation.split("="))
+    formulas=left+right
+    if len(formulas)>12: raise ValueError("Trop d'espèces.")
+    counts=[atoms(f) for f in formulas]
+    elements=sorted(set().union(*counts))
+    matrix=s.Matrix([[c.get(e,0)*(1 if j<len(left) else -1) for j,c in enumerate(counts)] for e in elements])
+    basis=matrix.nullspace()
+    if len(basis)!=1: raise ValueError("Pas de solution unique à un facteur près.")
+    v=basis[0]; scale=s.ilcm(*[x.q for x in v]); coefficients=[int(x*scale) for x in v]
+    if all(x<0 for x in coefficients): coefficients=[-x for x in coefficients]
+    if any(x<=0 for x in coefficients): raise ValueError("Pas d'équilibrage positif pour ces espèces.")
+    labels=[(str(c)+" " if c!=1 else "")+f for c,f in zip(coefficients,formulas)]
+    return result(" + ".join(labels[:len(left)])+" → "+" + ".join(labels[len(left):]),
+        ["Conservation de chaque élément : "+", ".join(elements), "Résolution du système linéaire stœchiométrique.", "Coefficients entiers minimaux : "+str(coefficients)])
+
+def hardy(p):
+    probability(p); q=1-p
+    return result(f"AA : {p*p} ; Aa : {2*p*q} ; aa : {q*q}",
+        ["Équilibre de Hardy-Weinberg : p + q = 1.", "Fréquences génotypiques : p², 2pq, q².", "Hypothèses : panmixie, pas de sélection, migration, mutation ou dérive significative."])
+
+def croissance(n0,r,t):
+    positive(n0,"N₀")
+    return result(n0*s.exp(r*t), ["Modèle exponentiel : N(t) = N₀e^(rt).", "r et t doivent avoir des unités compatibles ; ressources non limitantes."])
+
+def generation(n0,n):
+    positive(n0,"N₀")
+    if n.is_Integer is not True or not 0<=n<=10000: raise ValueError("Nombre de générations entier positif ou nul (max. 10000).")
+    return result(n0*2**n, ["Division binaire idéale : N = N₀ × 2^n."])
+
+def dilution_serie(c,d,n):
+    positive(c,"concentration")
+    if not 0<d<=1 or n.is_Integer is not True or not 0<=n<=10000: raise ValueError("Facteur restant 0 < d ≤ 1, n entier positif ou nul.")
+    return result(c*d**n, ["Cₙ = C₀ × d^n (d = fraction conservée à chaque dilution)."])
+
+def solve(expr,var):
+    return s.solve(expr,var)
+
+def integrate(*args):
+    return s.integrate(args[0],args[1] if len(args)==2 else tuple(args[1:]))
+
+def summation(f,k,a,b):
+    return s.summation(f,(k,a,b))
+
+def product(f,k,a,b):
+    return s.product(f,(k,a,b))
+
+def plot(expr,var,a,b):
+    if not isinstance(var,s.Symbol) or expr.free_symbols-{var}: raise ValueError("Une seule variable libre.")
+    lo,hi=float(a),float(b)
+    if not -1e8<=lo<hi<=1e8: raise ValueError("Intervalle invalide.")
+    points=[]
+    for i in range(401):
+        x=lo+(hi-lo)*i/400
+        try:
+            y=float(expr.subs(var,x).evalf())
+            if not -1e12<y<1e12: y=None
+        except (ValueError,TypeError,OverflowError): y=None
+        points.append([x,y])
+    return {"text":str(expr), "pretty":s.pretty(expr), "latex":s.latex(expr), "steps":["Tracé numérique de 401 points : une discontinuité peut nécessiter un zoom."], "unit":"", "points":points}
+
+FUNCTIONS={
+    "sin":s.sin,"cos":s.cos,"tan":s.tan,"asin":s.asin,"acos":s.acos,"atan":s.atan,
+    "sqrt":s.sqrt,"exp":s.exp,"ln":s.log,"log":s.log,"abs":s.Abs,"factorial":s.factorial,
+    "derivative":s.diff,"diff":s.diff,"integrate":integrate,"limit":s.limit,"sum":summation,
+    "product":product,"factor":s.factor,"expand":s.expand,"simplify":s.simplify,
+    "solve":solve,"Eq":s.Eq,"approx":s.N,"matrix":s.Matrix,"det":lambda a:a.det(),
+    "inverse":lambda a:a.inv(),"trinome":trinome,"binomiale":binomiale,"eqdiff":eqdiff,
+    "ohm":ohm,"cinetique":cinetique,"onde":onde,"gravitation":gravitation,
+    "dilution":dilution,"ph":ph,"masse":masse,"equilibre":equilibre,"incertitude":incertitude,
+    "hardy":hardy,"croissance":croissance,"generation":generation,"dilution_serie":dilution_serie,
+    "plot":plot
+}
+CONSTANTS={"pi":s.pi,"e":s.E,"I":s.I,"inf":s.oo,"c":s.Integer(299792458),
+    "NA":s.Integer(602214076)*10**15,"h":s.Rational("6.62607015e-34")}
+OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv,ast.Pow:operator.pow}
+
+def parse(text):
+    text=text.strip().replace("×","*").replace("÷","/").replace("−","-").replace("^","**").replace("π","pi")
+    if not text or len(text)>500: raise ValueError("Expression vide ou trop longue (500 caractères max.).")
+    tree=ast.parse(text,mode="eval")
+    if sum(1 for _ in ast.walk(tree))>180: raise ValueError("Expression trop complexe.")
+    def visit(node):
+        if isinstance(node,ast.Constant):
+            if type(node.value) in (int,float):
+                literal=ast.get_source_segment(text,node).replace("_","")
+                return s.Rational(literal)
+            if isinstance(node.value,str): return node.value
+        if isinstance(node,ast.Name):
+            if node.id in CONSTANTS: return CONSTANTS[node.id]
+            if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]{0,20}",node.id): return s.Symbol(node.id)
+        if isinstance(node,ast.UnaryOp) and type(node.op) in (ast.UAdd,ast.USub):
+            value=visit(node.operand)
+            return value if isinstance(node.op,ast.UAdd) else -value
+        if isinstance(node,ast.BinOp) and type(node.op) in OPS:
+            a,b=visit(node.left),visit(node.right)
+            if not isinstance(a,s.Expr) or not isinstance(b,s.Expr): raise ValueError("Opérandes numériques ou symboliques attendus.")
+            if isinstance(node.op,ast.Pow) and b.is_number and abs(b)>10000: raise ValueError("Exposant trop grand.")
+            if isinstance(node.op,ast.Div) and b==0: raise ValueError("Division par zéro.")
+            return OPS[type(node.op)](a,b)
+        if isinstance(node,(ast.List,ast.Tuple)): return [visit(i) for i in node.elts]
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in FUNCTIONS and not node.keywords:
+            return FUNCTIONS[node.func.id](*[visit(arg) for arg in node.args])
+        raise ValueError("Syntaxe non autorisée ou fonction inconnue.")
+    return visit(tree.body)
+
+def calculate(text):
+    value=parse(text)
+    if isinstance(value,dict): return value
+    if isinstance(value,str): raise ValueError("Une chaîne seule n'est pas un calcul.")
+    return result(value)
+
+def calculate_json(text):
+    try:
+        return json.dumps(calculate(text),ensure_ascii=False,allow_nan=False)
+    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError) as error:
+        return json.dumps({"error":str(error)},ensure_ascii=False)
+
+def selftest():
+    cases={
+        "1/3+1/6":"1/2", "0.1+0.2":"3/10", "derivative(x^3,x)":"3*x**2",
+        "integrate(x,x,0,2)":"2", "limit(sin(x)/x,x,0)":"1",
+        "solve(x^2-5*x+6,x)":"[2, 3]", "det(matrix([[1,2],[3,4]]))":"-2",
+        "binomiale(2,1/2,1)":"1/2", "ohm(10,2)":"20", "cinetique(2,3)":"9",
+        "generation(10,3)":"80", "hardy(1/2)":"AA : 1/4 ; Aa : 1/2 ; aa : 1/4",
+        'equilibre("C3H8+O2=CO2+H2O")':"C3H8 + 5 O2 → 3 CO2 + 4 H2O",
+        "incertitude(3,4)":"5", "eqdiff(0,2,1)":"2*x + 1"
+    }
+    for expression,expected in cases.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected, (expression,actual,expected)
+    for invalid in ["1/0","__import__('os')","x.__class__","hardy(2)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    assert len(calculate("plot(x^2,x,-2,2)")["points"])==401
+    assert abs(float(calculate('masse("Ca(OH)2")')["text"])-74.092)<0.001
+    return len(cases)+6
+
+if __name__=="__main__":
+    print(f"{selftest()} vérifications réussies.")
