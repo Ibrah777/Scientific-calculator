@@ -1,6 +1,6 @@
 "use strict";
 const Knowledge=(()=>{
-  const d=KnowledgeData;
+  const d=typeof KnowledgeData!=="undefined"?KnowledgeData:require("./knowledge-data.js");
   const entries=[];
   function add(id,category,title,keywords,summary,rows,source,command){entries.push({id,category,title,keywords,summary,rows,source,command})}
   for(const [symbol,title,value,unit,status,source] of d.constants)add("constant-"+symbol,"Constantes",title,[symbol],status,[["Symbole",symbol],["Valeur",value],["Unité",unit]],source,'constante("'+symbol+'")');
