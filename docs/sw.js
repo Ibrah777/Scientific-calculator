@@ -1,7 +1,7 @@
-const CACHE="scientifique-shell-1.7-alpha";
+const CACHE="scientifique-shell-1.8-alpha";
 const PY_CACHE="scientifique-python-0.27.7";
 const CDN="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
-const ASSETS=["./","index.html","style.css","app.js","graph.js","molecule.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js","guide.html","pwa.js"];
+const ASSETS=["./","index.html","style.css","app.js","graph.js","molecule.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js","guide.html","knowledge.html","knowledge.css","knowledge-data.js","knowledge.js","knowledge-ui.js","pwa.js"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))));
 self.addEventListener("message",event=>{if(event.data?.type==="SKIP_WAITING")self.skipWaiting()});
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith("scientifique-")&&key!==CACHE&&key!==PY_CACHE)await caches.delete(key);await self.clients.claim()})()));
