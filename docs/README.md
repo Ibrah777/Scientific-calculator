@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.0 RC1
+# Calculatrice scientifique — 1.1 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -184,3 +184,24 @@ Tests : `node tests/lab.test.js`.
 - Cache versionné de l'application, cache séparé pour Pyodide, bouton de mise à jour et guide intégré.
 - Les tests UI vérifient la syntaxe JS, les liens, les identifiants, le manifeste et les fichiers du cache. Exécuter `node tests/ui.test.js`.
 - La version est candidate, pas stable : exécuter les tests Python sous la version SymPy épinglée, tester le navigateur, iOS/Android et le mode hors connexion. Le connecteur GitHub utilisé écrit du texte UTF-8 ; l'icône SVG existante ne garantit pas la disponibilité de l'installation sur tous les navigateurs.
+
+## Mathématiques avancées (1.1)
+
+| Commande | Fonction |
+|---|---|
+| `inegalite(x^2,"<",4,x)` | ensemble des solutions réelles d'une inéquation, opérateurs <, <=, >, >=, != |
+| `domaine(sqrt(x-1),x)` | domaine réel de continuité de l'expression simplifiée |
+| `domaine_fraction(x-1,x-1,x)` | exclusions du dénominateur fourni séparément |
+| `complexe(3+4*I)` | partie réelle, imaginaire, module, argument, conjugué et forme polaire |
+| `racines_complexes(1,4)` | racines n-ièmes, 1 ≤ n ≤ 20 |
+| `division_poly(x^3+1,x+1,x)` | quotient, reste et contrôle |
+| `fractions_partielles(1/(x*(x+1)),x)` | décomposition en éléments simples |
+| `poly_racines((x-1)^2*(x+2),x)` | racines complexes et multiplicités, degré ≤ 12, lorsque SymPy sait les représenter |
+| `rang([[1,2],[2,4]])` | rang |
+| `echelon([[1,2],[3,4]])` | forme échelonnée réduite |
+| `valeurs_propres([[2,1],[1,2]])` | spectre et multiplicités |
+| `diagonalisation([[2,1],[1,2]])` | matrices P et D, vérification AP = PD |
+| `serie_infinie(1/2^k,k,1)` | convergence et somme symbolique si disponible |
+| `variations(x^2-4*x+3,1,x)` | dérivée, intervalles, signes et limites |
+
+Les matrices sont bornées à 6 × 6, le spectre et la diagonalisation à 4 × 4 numériques. Les variations sont limitées aux fractions de polynômes à coefficients rationnels de degré maximal 8. Elles conservent les zéros du dénominateur fourni, mais pas les restrictions déjà effacées à l'intérieur d'un argument simplifié. Les limites et signes peuvent rester indéterminés. Les inéquations et séries non résolues doivent être traitées comme telles. La commande domaine calcule un domaine de continuité, pas le domaine de définition universel d'une expression quelconque. Les nouveaux calculs ne constituent pas une preuve générale de la validité mathématique.
