@@ -977,8 +977,10 @@ def domaine(expr,x):
     return result(dom,["Domaine réel de continuité de l'expression interprétée.","Pour conserver les exclusions d'une fraction simplifiable, utiliser domaine_fraction(num,den,x)."])
 
 def domaine_fraction(num,den,x):
-    a,t=univariate(num,x);b=den.subs(x,t)
-    if not isinstance(den,s.Expr) or den.free_symbols-{x} or b==0: raise ValueError("Dénominateur non nul attendu.")
+    a,t=univariate(num,x)
+    if not isinstance(den,s.Expr) or den.free_symbols-{x}: raise ValueError("Dénominateur à une variable attendu.")
+    b=den.subs(x,t)
+    if b==0: raise ValueError("Dénominateur non nul attendu.")
     domain=s.Intersection(s.calculus.util.continuous_domain(a,t,s.S.Reals),s.calculus.util.continuous_domain(b,t,s.S.Reals))
     excluded=s.solveset(b,t,domain=s.S.Reals)
     return result(domain-excluded,["Déterminer les domaines du numérateur et du dénominateur.","Exclure les zéros du dénominateur avant simplification : "+str(excluded)+"."])
@@ -1308,7 +1310,7 @@ def dispatch(text,mode="auto"):
 def calculate_json(text,mode="auto"):
     try:
         return json.dumps(dispatch(text,mode),ensure_ascii=False,allow_nan=False)
-    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError,RecursionError,IndexError,KeyError,s.SympifyError) as error:
+    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError,RecursionError,IndexError,KeyError,s.SympifyError,s.PolynomialError,s.polys.polyerrors.BasePolynomialError) as error:
         return json.dumps({"error":str(error)},ensure_ascii=False)
 
 def smoke_test():
