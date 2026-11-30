@@ -3,8 +3,8 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const root=path.join(__dirname,"..","docs");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const manifest=JSON.parse(read("manifest.webmanifest"));
-const pages=["index.html","lab.html","guide.html","knowledge.html","notebook.html","studio.html"];
-const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js","knowledge-data.js","knowledge.js","knowledge-ui.js","notebook-model.js","notebook.js","studio-model.js","studio.js"];
+const pages=["index.html","lab.html","guide.html","knowledge.html","notebook.html","studio.html","exercices.html"];
+const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js","knowledge-data.js","knowledge.js","knowledge-ui.js","notebook-model.js","notebook.js","studio-model.js","studio.js","exercise-model.js","exercise.js"];
 let checks=0;
 function test(name,fn){fn();checks++;console.log("OK "+name)}
 for(const name of js)test("Syntaxe "+name,()=>new vm.Script(read(name),{filename:name}));
@@ -24,4 +24,5 @@ test("Contrôles laboratoire",()=>{for(const id of [...read("lab.js").matchAll(/
 test("Contrôles référentiel",()=>{for(const id of ["knowledgeSearch","knowledgeCategory","knowledgeCount","knowledgeResults","knowledgeMore"])assert.ok(read("knowledge.html").includes('id="'+id+'"'))});
 test("Contrôles notebook",()=>{for(const [,id] of read("notebook.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("notebook.html").includes('id="'+id+'"'),id)});
 test("Contrôles atelier",()=>{for(const [,id] of read("studio.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("studio.html").includes('id="'+id+'"'),id)});
+test("Contrôles entraînement",()=>{for(const [,id] of read("exercise.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("exercices.html").includes('id="'+id+'"'),id)});
 console.log(checks+" vérifications interface réussies");
