@@ -2,10 +2,11 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 1.7 Alpha (validation en cours)
+## Version 1.8 Alpha (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
+- Référentiel scientifique local : 173 fiches, recherche, sources, constantes, planètes, éléments, formules et molécules ; transfert vers la calculatrice.
 - Bio-informatique et géophysique : alignements global/local, ORF, peptides, k-mers, SIR/SEIR, Lotka-Volterra, datation père-fille, sismologie, flux thermique et équilibre radiatif.
 - Chimie organique : lecteur SMILES neutre limité, groupes fonctionnels, formules brutes, schémas de connectivité, solubilité, Gibbs, Van’t Hoff, Arrhenius et cinétique d’ordres 0–2.
 - Physique avancée : analyse nodale DC/AC, puissances complexes, électromagnétisme, fluides, Carnot, travail isotherme, vis-viva, énergie relativiste, puits quantique et propagation des incertitudes.
