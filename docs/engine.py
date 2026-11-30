@@ -321,7 +321,166 @@ def lancer(v,angle):
     out["animation"]=True
     return out
 
+# Dimensions : masse, longueur, temps, courant, température, quantité de matière.
+D0=(0,0,0,0,0,0)
+UNITS={}
+def unit(name,factor,dims):
+    UNITS[name]=(s.Rational(factor),dims)
+for name,factor,dims in [
+    ("1",1,D0),("kg",1,(1,0,0,0,0,0)),("g","0.001",(1,0,0,0,0,0)),
+    ("mg","0.000001",(1,0,0,0,0,0)),("t",1000,(1,0,0,0,0,0)),
+    ("m",1,(0,1,0,0,0,0)),("km",1000,(0,1,0,0,0,0)),("cm","0.01",(0,1,0,0,0,0)),
+    ("mm","0.001",(0,1,0,0,0,0)),("um","1e-6",(0,1,0,0,0,0)),("nm","1e-9",(0,1,0,0,0,0)),
+    ("s",1,(0,0,1,0,0,0)),("ms","0.001",(0,0,1,0,0,0)),("min",60,(0,0,1,0,0,0)),
+    ("h",3600,(0,0,1,0,0,0)),("day",86400,(0,0,1,0,0,0)),
+    ("A",1,(0,0,0,1,0,0)),("mA","0.001",(0,0,0,1,0,0)),("K",1,(0,0,0,0,1,0)),
+    ("mol",1,(0,0,0,0,0,1)),("mmol","0.001",(0,0,0,0,0,1)),
+    ("L","0.001",(0,3,0,0,0,0)),("mL","1e-6",(0,3,0,0,0,0)),
+    ("Hz",1,(0,0,-1,0,0,0)),("kHz",1000,(0,0,-1,0,0,0)),("MHz",1000000,(0,0,-1,0,0,0)),
+    ("N",1,(1,1,-2,0,0,0)),("J",1,(1,2,-2,0,0,0)),("kJ",1000,(1,2,-2,0,0,0)),
+    ("eV","1.602176634e-19",(1,2,-2,0,0,0)),("kWh",3600000,(1,2,-2,0,0,0)),
+    ("W",1,(1,2,-3,0,0,0)),("kW",1000,(1,2,-3,0,0,0)),
+    ("Pa",1,(1,-1,-2,0,0,0)),("kPa",1000,(1,-1,-2,0,0,0)),("bar",100000,(1,-1,-2,0,0,0)),
+    ("atm",101325,(1,-1,-2,0,0,0)),("C",1,(0,0,1,1,0,0)),
+    ("V",1,(1,2,-3,-1,0,0)),("mV","0.001",(1,2,-3,-1,0,0)),
+    ("ohm",1,(1,2,-3,-2,0,0)),("kohm",1000,(1,2,-3,-2,0,0)),
+    ("F",1,(-1,-2,4,2,0,0)),("uF","1e-6",(-1,-2,4,2,0,0)),
+    ("H",1,(1,2,-2,-2,0,0)),("T",1,(1,0,-2,-1,0,0)),("Wb",1,(1,2,-2,-1,0,0)),
+    ("Bq",1,(0,0,-1,0,0,0)),("Gy",1,(0,2,-2,0,0,0))
+]: unit(name,factor,dims)
+
+def unit_parse(text):
+    if not isinstance(text,str) or not text or len(text)>80: raise ValueError("Unité entre guillemets (80 caractères max.).")
+    text=text.replace("^","**").replace("µ","u").replace("μ","u").replace("Ω","ohm").replace("²","**2").replace("³","**3").replace("·","*")
+    def visit(node):
+        if isinstance(node,ast.Name) and node.id in UNITS: return UNITS[node.id]
+        if isinstance(node,ast.Constant) and type(node.value) is int and node.value==1: return UNITS["1"]
+        if isinstance(node,ast.BinOp):
+            a,da=visit(node.left)
+            if isinstance(node.op,ast.Pow):
+                exponent=node.right
+                sign=-1 if isinstance(exponent,ast.UnaryOp) and isinstance(exponent.op,ast.USub) else 1
+                if sign==-1: exponent=exponent.operand
+                if not isinstance(exponent,ast.Constant) or type(exponent.value) is not int or abs(exponent.value)>12:
+                    raise ValueError("Exposants entiers entre -12 et 12.")
+                k=sign*exponent.value
+                return a**k,tuple(k*x for x in da)
+            if isinstance(node.op,(ast.Mult,ast.Div)):
+                b,db=visit(node.right); sign=1 if isinstance(node.op,ast.Mult) else -1
+                return a*b**sign,tuple(x+sign*y for x,y in zip(da,db))
+        raise ValueError("Unité inconnue ou syntaxe invalide ; utiliser * et /.")
+    return visit(ast.parse(text,mode="eval").body)
+
+def real(x,name):
+    if getattr(x,"is_real",False) is not True or x.is_finite is not True: raise ValueError(f"{name} doit être réel et fini.")
+    return x
+
+def nonnegative(x,name):
+    real(x,name)
+    if x.is_nonnegative is not True: raise ValueError(f"{name} doit être positif ou nul.")
+    return x
+
+def dimension_text(dims):
+    return " ".join(f"{key}^{v}" if v!=1 else key for key,v in zip(("M","L","T","I","Θ","N"),dims) if v) or "sans dimension"
+
+def convertir(value,source,target):
+    real(value,"valeur")
+    if source in ("degC","degF","K") and target in ("degC","degF","K"):
+        kelvin=value if source=="K" else value+s.Rational("273.15") if source=="degC" else (value-32)*s.Rational(5,9)+s.Rational("273.15")
+        nonnegative(kelvin,"température absolue")
+        out=kelvin if target=="K" else kelvin-s.Rational("273.15") if target=="degC" else (kelvin-s.Rational("273.15"))*s.Rational(9,5)+32
+        return result(out,["Conversion de températures absolues via le kelvin."],target)
+    a,da=unit_parse(source); b,db=unit_parse(target)
+    if da!=db: raise ValueError("Dimensions incompatibles : "+dimension_text(da)+" et "+dimension_text(db))
+    return result(value*a/b,[f"Dimensions : {dimension_text(da)}.",f"Valeur en SI = {value} × {a}.",f"Facteur de conversion = {a/b}."],target)
+
+def dimension(units):
+    factor,dims=unit_parse(units)
+    return result(dimension_text(dims),["Facteur vers les unités SI : "+str(factor)])
+
+def newton(m,a):
+    return result(positive(m,"m")*real(a,"a"),["Deuxième loi de Newton : F = ma (composante algébrique)."],"N")
+
+def mrua(x0,v0,a,t):
+    for x,name in [(x0,"x₀"),(v0,"v₀"),(a,"a")]: real(x,name)
+    nonnegative(t,"temps")
+    x=x0+v0*t+a*t*t/2; v=v0+a*t
+    return result(x,["Accélération constante ; x(t) = x₀ + v₀t + ½at².",f"Vitesse finale : {v} m/s."],"m")
+
+def pesanteur(m,h):
+    return result(positive(m,"m")*s.Rational("9.80665")*real(h,"h"),["Epp = mgh, g = 9,80665 m/s², altitude relative."],"J")
+
+def ressort(k,x):
+    return result(positive(k,"raideur")*real(x,"déplacement")**2/2,["Énergie potentielle élastique : ½kx²."],"J")
+
+def pendule(l,g):
+    return result(2*s.pi*s.sqrt(positive(l,"longueur")/positive(g,"g")),["T = 2π√(L/g), approximation des petits angles."],"s")
+
+def orbite(m,r):
+    g=s.Rational("6.67430e-11")
+    return result(2*s.pi*s.sqrt(positive(r,"rayon")**3/(g*positive(m,"masse centrale"))),
+        ["Période orbitale circulaire : T = 2π√(r³/GM), masse du satellite négligeable."],"s")
+
+def resistances(values,mode):
+    if not isinstance(values,list) or not 1<=len(values)<=50: raise ValueError("Liste de 1 à 50 résistances.")
+    for v in values: positive(v,"résistance")
+    if mode=="serie": return result(sum(values),["En série, R = ΣRᵢ."],"ohm")
+    if mode=="parallele": return result(1/sum(1/v for v in values),["En parallèle, 1/R = Σ(1/Rᵢ)."],"ohm")
+    raise ValueError('Mode "serie" ou "parallele".')
+
+def joule(r,i,t):
+    return result(positive(r,"résistance")*real(i,"courant")**2*nonnegative(t,"durée"),["E = RI²t."],"J")
+
+def rc(r,cap,u,t):
+    tau=positive(r,"résistance")*positive(cap,"capacité")
+    return result(real(u,"tension")*(1-s.exp(-nonnegative(t,"temps")/tau)),[f"Constante de temps τ = RC = {tau} s.","Condensateur initialement déchargé : Uc = U(1−e^(−t/RC))."],"V")
+
+def rlc(r,l,cap,f):
+    w=2*s.pi*positive(f,"fréquence"); x=w*positive(l,"inductance")-1/(w*positive(cap,"capacité"))
+    return result(s.sqrt(nonnegative(r,"résistance")**2+x*x),["Circuit RLC série sinusoïdal : |Z| = √(R² + (ωL−1/(ωC))²)."],"ohm")
+
+def snell(n1,n2,angle):
+    positive(n1,"n₁");positive(n2,"n₂");real(angle,"angle")
+    if not 0<=angle<=90: raise ValueError("Angle d'incidence entre 0 et 90 degrés.")
+    ratio=n1*s.sin(angle*s.pi/180)/n2
+    if ratio>1: return result("Réflexion totale",["n₁ sin(i) > n₂ : pas de rayon réfracté."])
+    return result(s.simplify(s.asin(ratio)*180/s.pi),["Loi de Snell-Descartes : n₁ sin(i) = n₂ sin(r)."],"deg")
+
+def lentille(f,objet):
+    real(f,"focale algébrique");real(objet,"distance objet")
+    if f==0 or objet==0: raise ValueError("Distances non nulles.")
+    inv=1/f+1/objet
+    if inv==0: return result("Image à l’infini",["Relation de conjugaison de Descartes."])
+    image=1/inv
+    return result(image,["1/OA′ − 1/OA = 1/f′ ; distances algébriques.",f"Grandissement γ = {image/objet}."],"m")
+
+def photon(f):
+    return result(s.Rational("6.62607015e-34")*positive(f,"fréquence"),["E = hν."],"J")
+
+def chaleur(m,cp,dt):
+    return result(positive(m,"masse")*positive(cp,"capacité thermique massique")*real(dt,"variation T"),["Q = mcΔT, sans changement de phase."],"J")
+
+def rendement(useful,total):
+    nonnegative(useful,"énergie utile");positive(total,"énergie reçue")
+    if useful>total: raise ValueError("Énergie utile supérieure à l’énergie reçue.")
+    return result(100*useful/total,["η = Eutile/Ereçue × 100."],"%")
+
+def lorentz(v):
+    real(v,"vitesse");c0=s.Integer(299792458)
+    if abs(v)>=c0: raise ValueError("La vitesse doit vérifier |v| < c.")
+    return result(1/s.sqrt(1-(v/c0)**2),["γ = 1/√(1−v²/c²), relativité restreinte."])
+
+def energie_repos(m):
+    return result(nonnegative(m,"masse")*s.Integer(299792458)**2,["E₀ = mc²."],"J")
+
+def de_broglie(p):
+    return result(s.Rational("6.62607015e-34")/positive(p,"quantité de mouvement"),["λ = h/p ; p en kg·m/s."],"m")
+
 FUNCTIONS={
+    "convertir":convertir,"dimension":dimension,"newton":newton,"mrua":mrua,"pesanteur":pesanteur,
+    "ressort":ressort,"pendule":pendule,"orbite":orbite,"resistances":resistances,"joule":joule,
+    "rc":rc,"rlc":rlc,"snell":snell,"lentille":lentille,"photon":photon,"chaleur":chaleur,
+    "rendement":rendement,"lorentz":lorentz,"energie_repos":energie_repos,"de_broglie":de_broglie,
     "curves":curves,"intersection":intersection,"tangente":tangente,"surface":surface,"lancer":lancer,
     "suite_arith":suite_arith,"suite_geo":suite_geo,"stats":stats,"taylor":taylor,
     "gaz":gaz,"projectile":projectile,"radioactif":radioactif,"n_masse":n_masse,
@@ -415,7 +574,22 @@ def selftest():
     assert calculate("tangente(x^2,x,1,-2,2)")["text"]=="2*x - 1"
     assert len(calculate("surface(x*y,x,y,-1,1,-1,1)")["surface"]["z"])==21
     assert calculate("lancer(10,45)")["animation"] is True
-    return len(cases)+6+len(more)+10
+    physics = {
+        'convertir(90,"km/h","m/s")':"25", 'convertir(1,"bar","Pa")':"100000",
+        'convertir(0,"degC","K")':"5463/20", 'convertir(32,"degF","degC")':"0",
+        'convertir(1,"m/s^2","cm/s^2")':"100", 'dimension("N*m")':"M L^2 T^-2",
+        "newton(2,3)":"6","mrua(0,0,2,3)":"9","ressort(100,0.2)":"2",
+        'resistances([100,100],"parallele")':"50",'resistances([100,200],"serie")':"300",
+        "joule(10,2,3)":"120","rc(1000,1e-6,5,0)":"0","snell(1.5,1,60)":"Réflexion totale",
+        "snell(1,1,30)":"30","lentille(0.1,-0.2)":"1/5","chaleur(2,4200,10)":"84000",
+        "rendement(80,100)":"80","lorentz(0)":"1","energie_repos(0)":"0"
+    }
+    for expression,expected in physics.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected,(expression,actual,expected)
+    for invalid in ['convertir(1,"kg","m")','convertir(-1,"K","degC")',"lorentz(c)","pendule(0,9.81)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    return len(cases)+6+len(more)+10+len(physics)+4
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
