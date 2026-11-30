@@ -3,15 +3,24 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  moteur:
+  moteur-python:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install sympy==1.13.3
+      - run: python -m py_compile docs/engine.py
       - run: python docs/engine.py
-      - run: node --check docs/lab-models.js && node --check docs/lab.js && node --check docs/graph.js && node --check docs/app.js && node --check docs/worker.js && node --check docs/sw.js
-
+  interface-laboratoire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/ui.test.js
       - run: node tests/lab.test.js
