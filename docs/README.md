@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.5
+# Calculatrice scientifique — 0.6
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -31,7 +31,7 @@ Pour GitHub Pages, sélectionner la branche main et le dossier /docs dans Settin
 - Chimie : 118 symboles, masses atomiques usuelles arrondies pour les éléments renseignés, ions avec notation entre crochets, hydrates. Pas de calcul d’activité non idéale ni de données thermochimiques exhaustives.
 - Graphes échantillonnés : zoom et déplacement sur les données existantes, 5 courbes maximum, intersections symboliques finies, tangentes et surfaces 3D filaires. Pas encore de tracé implicite ni de rééchantillonnage automatique au zoom.
 - Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ; rendu MathML natif avec accès au LaTeX et au texte lorsque disponible.
-- Extension du catalogue d'unités et propagation dimensionnelle dans les expressions générales, statistiques avancées, génétique mendélienne, géologie et physiologie à développer.
+- Extension du catalogue d'unités et propagation dimensionnelle dans les expressions générales, statistiques avancées, génétique liée, modèles écologiques et physiologiques plus complexes à développer.
 - Le mode hors connexion et l'installation doivent être testés sur de vrais appareils.
 
 ### Exemples graphiques
@@ -87,3 +87,28 @@ Unités : catalogue intégré de grandeurs courantes, produits/divisions/puissan
 - `ordre1(c0,k,t)` : cinétique d’ordre 1, concentration en mol/L, unités de temps compatibles.
 
 Limites : pas d’auto-complétion des demi-réactions, acides polyprotiques, constantes thermochimiques universelles, effets d’activité ou prédiction moléculaire 3D. Le tableau périodique indique Z pour les 118 éléments ; les masses des radioéléments sans poids atomique standard ne sont pas inventées.
+
+## Module SVT (0.6)
+
+| Commande | Description |
+|---|---|
+| `croisement("AaBb","AaBb")` | 1 à 3 loci indépendants ; probabilités génotypiques et échiquier |
+| `transcription("ATGC","codant")` | ADN 5′→3′ vers ARN ; mode codant par défaut ou matrice |
+| `traduction("AUGGCUUAA")` | code génétique standard, cadre facultatif 0/1/2, * = stop |
+| `mutations("ACGT","AGGT")` | comparaison de séquences ADN alignées de même longueur |
+| `alleles(25,50,25)` | effectifs AA, Aa, aa ; fréquences et attentes Hardy-Weinberg |
+| `selection(0.5,1,0.9,0.7,30)` | p initial, valeurs sélectives AA/Aa/aa de 0 à 1, générations |
+| `enzyme(10,2,2)` | Vmax, Km, substrat ; vitesse initiale et courbe |
+| `shannon([10,20,30])` | indice de Shannon, logarithme naturel |
+| `simpson([5,5])` | indice de Gini-Simpson |
+| `densite_population(100,20)` | effectif, surface km² |
+| `capture_recapture(9,9,4)` | estimateur de Chapman ; marqués, capturés, recapturés |
+| `datation(1/4,5730)` | fraction restante, demi-vie ; âge dans la même unité |
+| `tectonique(100,1000000)` | distance km, durée années → cm/an |
+| `gradient_geothermique(10,70,2)` | deux températures °C, différence de profondeur km |
+| `profondeur_echo(1500,2)` | vitesse m/s, temps aller-retour s → m |
+| `debit_cardiaque(70,70)` | fréquence par minute, volume d'éjection mL → L/min |
+| `ventilation(12,500)` | fréquence par minute, volume courant mL → L/min |
+| `potentiel_nernst(1,140,5)` | valence, concentrations interne/externe, température facultative K (310 par défaut) → mV |
+
+Ces modèles servent à l'apprentissage ; pas de diagnostic ni de prédiction clinique. Le code génétique standard ne couvre pas toutes les exceptions mitochondriales ; pas d'alignement automatique ni de prédiction de structure protéique. Les graphes utilisent les données précalculées.
