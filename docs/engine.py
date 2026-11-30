@@ -773,7 +773,146 @@ def potentiel_nernst(z,inside,outside,temp=s.Integer(310)):
     return result(s.N(1000*s.Rational("8.31446261815324")*temp/(z*s.Integer(96485))*s.log(outside/inside),8),["Potentiel d’équilibre E = RT/(zF) ln(Cext/Cint).","Concentrations dans la même unité, température en K, approximation idéale ; pas un potentiel membranaire complet."],"mV")
 
 
+
+# Méthodes pédagogiques : règles explicites et contrôles symboliques.
+def lesson(value,steps,hints,checks=(),unit=""):
+    out=result(value,steps,unit)
+    out["hints"]=list(hints)
+    out["checks"]=list(checks)
+    return out
+
+def resoudre_poly(lhs,rhs,x):
+    if not isinstance(x,s.Symbol): raise ValueError("Variable symbolique attendue.")
+    if not isinstance(lhs,s.Expr) or not isinstance(rhs,s.Expr) or (lhs.free_symbols|rhs.free_symbols)-{x}: raise ValueError("Équation polynomiale à une inconnue.")
+    try: p=s.Poly(lhs-rhs,x)
+    except s.PolynomialError: raise ValueError("Cette méthode est réservée aux polynômes de degré 0, 1 ou 2.")
+    steps=[f"Équation : {lhs} = {rhs}.",f"Regrouper : {p.as_expr()} = 0."]
+    hints=["Ramener tous les termes dans le membre de gauche."]
+    if p.is_zero: return lesson("Tous les réels",steps+["Identité 0 = 0."],hints)
+    if p.degree()==0: return lesson(s.EmptySet,steps+["Constante non nulle : aucune solution."],hints)
+    if p.degree()==1:
+        a,b=p.all_coeffs()
+        roots=[-b/a]
+        steps += [f"Isoler le terme en {x} : {a} × {x} = {-b}.",f"Diviser par {a} (non nul)."]
+        hints += ["Isoler le terme contenant l'inconnue, puis diviser par son coefficient."]
+    elif p.degree()==2:
+        a,b,c=p.all_coeffs();d=s.simplify(b*b-4*a*c)
+        if d.is_real is not True: raise ValueError("Coefficients réels requis.")
+        steps += [f"a = {a}, b = {b}, c = {c}.",f"Δ = b² − 4ac = ({b})² − 4 × ({a}) × ({c}) = {d}."]
+        hints += ["Identifier a, b et c.","Calculer le discriminant et étudier son signe."]
+        if d<0: roots=[];steps.append("Δ < 0 : aucune solution réelle.")
+        elif d==0: roots=[-b/(2*a)];steps.append("Δ = 0 : racine double −b/(2a).")
+        else: roots=[s.simplify((-b-s.sqrt(d))/(2*a)),s.simplify((-b+s.sqrt(d))/(2*a))];steps.append("Δ > 0 : x = (−b ± √Δ)/(2a).")
+    else: raise ValueError("Degré supérieur à 2 : utiliser solve pour le calcul général.")
+    roots=[s.simplify(r) for r in roots]
+    checks=[f"Pour {x} = {r}, différence gauche − droite = {s.simplify((lhs-rhs).subs(x,r))}." for r in roots]
+    return lesson(s.FiniteSet(*roots),steps+["Ensemble des solutions réelles : "+str(s.FiniteSet(*roots))+"."],hints,checks)
+
+def deriver_detail(f,x):
+    if not isinstance(x,s.Symbol) or not isinstance(f,s.Expr) or f.free_symbols-{x}: raise ValueError("Expression à une variable.")
+    steps=[]
+    def walk(g,depth=0):
+        if depth>20 or len(steps)>100: raise ValueError("Expression trop complexe pour cette méthode.")
+        if not g.has(x): steps.append(f"{g} est constant : dérivée 0.");return s.S.Zero
+        if g==x: steps.append(f"({x})′ = 1.");return s.S.One
+        if g.is_Add:
+            steps.append(f"Somme {g} : dériver chaque terme.");return sum(walk(a,depth+1) for a in g.args)
+        if g.is_Mul:
+            steps.append(f"Produit {g} : règle du produit, chaque facteur dérivé à son tour.")
+            return sum(walk(a,depth+1)*s.prod(b for j,b in enumerate(g.args) if i!=j) for i,a in enumerate(g.args))
+        if g.is_Pow and not g.exp.has(x):
+            u,n=g.args;steps.append(f"Puissance {g} : (u^n)′ = n u^(n−1) u′ sur son domaine de dérivabilité.")
+            return n*u**(n-1)*walk(u,depth+1)
+        if g.func in (s.sin,s.cos,s.exp,s.log,s.tan):
+            u=g.args[0]; outer={s.sin:s.cos(u),s.cos:-s.sin(u),s.exp:s.exp(u),s.log:1/u,s.tan:1/s.cos(u)**2}
+            steps.append(f"Composition {g} : dérivée extérieure multipliée par u′.")
+            return outer[g.func]*walk(u,depth+1)
+        raise ValueError("Règle pédagogique non disponible pour "+str(g)+". Utiliser derivative.")
+    value=s.simplify(walk(f)); residual=s.simplify(value-s.diff(f,x))
+    return lesson(value,steps+[f"Rassembler et simplifier : {value}."],["Identifier la structure : somme, produit, puissance ou composition.","Appliquer la règle correspondante aux sous-expressions."],[f"Comparaison avec la dérivée symbolique : différence = {residual}."])
+
+def primitive_detail(f,x):
+    if not isinstance(x,s.Symbol) or not isinstance(f,s.Expr) or f.free_symbols-{x}: raise ValueError("Expression à une variable.")
+    try: p=s.Poly(f,x)
+    except s.PolynomialError: raise ValueError("Méthode détaillée limitée aux polynômes ; utiliser integrate sinon.")
+    steps=["Intégrer chaque monôme séparément."]
+    value=s.S.Zero
+    for (n,),a in p.terms():
+        term=a*x**(n+1)/(n+1);value+=term
+        steps.append(f"Pour {a*x**n}, une primitive est {term} (exposant augmenté de 1 et division par {n+1}).")
+    return lesson(value,steps+["Ajouter une constante arbitraire C pour obtenir toutes les primitives."],["Décomposer le polynôme en monômes.","Utiliser ∫xⁿ dx = xⁿ⁺¹/(n+1) + C."],[f"F′ − f = {s.simplify(s.diff(value,x)-f)}."])
+
+def systeme_detail(matrix,values):
+    if not isinstance(matrix,list) or not isinstance(values,list) or not 1<=len(matrix)==len(values)<=5 or any(not isinstance(row,list) or len(row)!=len(matrix) for row in matrix):
+        raise ValueError("Matrice carrée de 1 à 5 inconnues et second membre.")
+    for v in [v for row in matrix for v in row]+values: real(v,"coefficient")
+    a=s.Matrix(matrix);b=s.Matrix(values);m=a.row_join(b);n=a.rows
+    steps=["Construire la matrice augmentée [A|b] : "+str(m)+"."];pivot=0
+    for col in range(n):
+        pos=next((i for i in range(pivot,n) if m[i,col]!=0),None)
+        if pos is None: continue
+        if pos!=pivot: m.row_swap(pos,pivot);steps.append(f"Échanger L{pos+1} et L{pivot+1}.")
+        v=m[pivot,col]
+        if v!=1: m.row_op(pivot,lambda x,j:x/v);steps.append(f"Diviser L{pivot+1} par {v}.")
+        for i in range(n):
+            if i==pivot: continue
+            v=m[i,col]
+            if v!=0: m.row_op(i,lambda x,j:x-v*m[pivot,j]);steps.append(f"L{i+1} ← L{i+1} − ({v})L{pivot+1}.")
+        pivot+=1
+    steps.append("Matrice finale : "+str(m)+".")
+    hints=["Écrire la matrice augmentée.","Choisir un pivot non nul, le normaliser, puis éliminer les autres coefficients de sa colonne."]
+    if any(all(m[i,j]==0 for j in range(n)) and m[i,n]!=0 for i in range(n)): return lesson("Aucune solution",steps+["Une ligne impose 0 = constante non nulle."],hints)
+    if pivot<n: return lesson("Infinité de solutions",steps+["Au moins une variable libre ; utiliser solve pour la paramétrisation."],hints)
+    x=m[:,n];return lesson(x,steps,hints,[f"Résidu Ax−b = {a*x-b}."])
+
+def verifier(expr,answer,x=None):
+    if not isinstance(expr,s.Expr) or not isinstance(answer,s.Expr): raise ValueError("Deux expressions mathématiques attendues.")
+    if x is None:
+        residual=s.simplify(expr-answer)
+        if residual==0: status="Équivalence symbolique sur le domaine commun"
+        elif not residual.free_symbols and residual.is_zero is False: status="Résultats différents"
+        else: status="Équivalence non démontrée"
+        return lesson(status,[f"Différence simplifiée : {residual}.","Ce contrôle ne garantit pas l'égalité des domaines de définition."],["Calculer et simplifier la différence."])
+    if not isinstance(x,s.Symbol): raise ValueError("Variable attendue.")
+    residual=s.simplify(expr.subs(x,answer))
+    status="Candidat vérifié" if residual==0 else "Candidat non solution" if residual.is_zero is False else "Vérification indéterminée"
+    return lesson(status,[f"Substituer {x} = {answer} dans l’expression supposée égale à zéro.",f"Résidu : {residual}."],["Remplacer l'inconnue par le résultat proposé."],["Un candidat vérifié ne prouve pas que toutes les solutions ont été trouvées."])
+
+def formule(name,target,values):
+    catalogue={
+        "ohm":("U=R*I",{"U":"V","R":"ohm","I":"A"}),
+        "newton":("F=m*a",{"F":"N","m":"kg","a":"m/s^2"}),
+        "cinetique":("E=m*v^2/2",{"E":"J","m":"kg","v":"m/s"}),
+        "concentration":("C=n/V",{"C":"mol/L","n":"mol","V":"L"}),
+        "dilution":("C1*V1=C2*V2",{"C1":"mol/L","V1":"L","C2":"mol/L","V2":"L"}),
+        "onde":("v=f*lam",{"v":"m/s","f":"Hz","lam":"m"}),
+        "debit_cardiaque":("Q=FC*VES/1000",{"Q":"L/min","FC":"1/min","VES":"mL"})
+    }
+    if not isinstance(name,str) or name not in catalogue or not isinstance(target,str): raise ValueError("Formule : "+", ".join(catalogue)+".")
+    equation,units=catalogue[name]
+    if target not in units or not isinstance(values,list) or len(values)!=len(units)-1: raise ValueError("Fournir la cible et les valeurs des autres variables dans l’ordre : "+", ".join(units)+".")
+    # Les symboles locaux ne sont pas confondus avec les constantes du moteur.
+    sy={k:s.Symbol(k,real=True) for k in units};left,right=equation.split("=")
+    a=s.sympify(left.replace("^","**"),locals=sy);b=s.sympify(right.replace("^","**"),locals=sy)
+    others=[k for k in units if k!=target]
+    for k,v in zip(others,values):
+        real(v,k)
+        if k not in ("U","I","F","a") and v<0: raise ValueError("Valeur négative interdite pour "+k+".")
+        if k in ("R","m","V","V1","V2","f","lam") and v==0: raise ValueError("Valeur strictement positive pour "+k+".")
+    subs={sy[k]:v for k,v in zip(others,values)}
+    isolated=s.solve(a-b,sy[target])
+    residual=(a-b).subs(subs)
+    if residual.has(s.zoo,s.nan,s.oo,-s.oo): raise ValueError("Données hors domaine.")
+    roots=s.solve(residual,sy[target])
+    roots=[r for r in roots if r.is_real is True and r.is_finite is True and (target in ("U","I","F","a") or r>=0) and (target not in ("R","m","V","V1","V2","f","lam") or r>0) and s.simplify(residual.subs(sy[target],r))==0]
+    if not roots: raise ValueError("Pas de solution unique admissible ou données dégénérées.")
+    steps=[f"Relation choisie : {equation}.","Données : "+", ".join(f"{k} = {v} {units[k]}" for k,v in zip(others,values))+".",f"Isoler {target} : {isolated}.",f"Substituer les données et calculer : {roots}."]
+    return lesson(roots[0] if len(roots)==1 else s.FiniteSet(*roots),steps,["Identifier la grandeur cherchée et les unités.","Isoler la grandeur dans la relation avant de remplacer les données."],[f"Résidu de la relation pour chaque solution : {[s.simplify(residual.subs(sy[target],r)) for r in roots]}."],units[target])
+
+
 FUNCTIONS={
+    "resoudre":resoudre_poly,"deriver_detail":deriver_detail,"primitive_detail":primitive_detail,
+    "systeme_detail":systeme_detail,"verifier":verifier,"formule":formule,
     "croisement":cross_genotype,"transcription":transcription,"traduction":traduction,"mutations":mutations,
     "alleles":alleles,"selection":selection,"enzyme":enzyme,"shannon":shannon,"simpson":simpson,
     "densite_population":densite_population,"capture_recapture":capture_recapture,"datation":datation,
@@ -940,7 +1079,23 @@ def selftest():
     assert float(calculate("potentiel_nernst(1,10,10)")["text"])==0
     for invalid in ['croisement("Aa","Bb")','traduction("XYZ")','mutations("AC","A")','datation(2,5730)','capture_recapture(10,10,0)']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12
+    lessons={
+        "resoudre(2*x+3,7,x)":"{2}","resoudre(x^2-5*x+6,0,x)":"{2, 3}",
+        "resoudre(x^2+1,0,x)":"EmptySet","deriver_detail(sin(x)*x,x)":"x*cos(x) + sin(x)",
+        "primitive_detail(3*x^2,x)":"x**3","verifier(x^2-4,2,x)":"Candidat vérifié",
+        "verifier(x^2-4,3,x)":"Candidat non solution",
+        'formule("ohm","I",[12,6])':"2",'formule("concentration","C",[1,2])':"1/2"
+    }
+    for expression,expected in lessons.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected,(expression,actual,expected)
+    assert calculate("systeme_detail([[2,1],[1,-1]],[5,1])")["text"]=="Matrix([[2], [1]])"
+    assert calculate("systeme_detail([[1,1],[2,2]],[1,3])")["text"]=="Aucune solution"
+    assert calculate("resoudre(x,x,x)")["text"]=="Tous les réels"
+    assert calculate("deriver_detail(exp(x^2),x)")["hints"]
+    for invalid in ["resoudre(sin(x),0,x)","primitive_detail(sin(x),x)",'formule("ohm","I",[12,0])']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
