@@ -23,6 +23,10 @@
   ],
   "shortcuts": [
     {
+      "name": "Notebooks scientifiques",
+      "url": "notebook.html"
+    },
+    {
       "name": "Laboratoire virtuel",
       "url": "lab.html"
     },
