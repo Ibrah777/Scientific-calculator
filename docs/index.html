@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141b30"><meta name="description" content="Calculatrice scientifique : maths, physique, chimie et SVT">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css"><title>Calculatrice scientifique</title></head>
+<body><header><div><span class="eyebrow">ESPACE SCIENTIFIQUE · 0.1</span><h1>Calculatrice</h1></div><span id="status" role="status">Initialisation…</span></header>
+<main><nav aria-label="Disciplines" id="subjects"></nav>
+<section class="workspace"><div><h2 id="subjectTitle">Mathématiques</h2><p id="description"></p><form id="form"><label for="expression">Expression ou commande</label><textarea id="expression" rows="3" spellcheck="false" autocapitalize="off" placeholder="derivative(x^3,x)" required maxlength="500"></textarea>
+<div id="keys" class="keys"></div><div class="actions"><button id="submit" type="submit">Calculer</button><button type="button" id="cancel" class="secondary" disabled>Annuler</button></div></form><p class="hint">Utilise le point décimal, * pour multiplier, ^ pour les puissances. Les angles sont en radians. Entrée pour calculer, Maj+Entrée pour une nouvelle ligne.</p>
+<h3>Exemples</h3><div id="examples" class="examples"></div></div>
+<div class="output"><h2>Résultat</h2><div id="result" aria-live="polite"><p class="muted">Lance un calcul pour afficher le résultat.</p></div><canvas id="graph" width="800" height="420" hidden aria-label="Graphique de la fonction"></canvas><div id="steps"></div></div></section>
+<section class="history"><div class="sectionhead"><h2>Historique local</h2><button id="clear" class="secondary">Effacer</button></div><div id="history"></div></section></main>
+<footer>Calculs effectués sur cet appareil. Résultats à vérifier. Version expérimentale.</footer><script src="app.js" defer></script></body></html>
