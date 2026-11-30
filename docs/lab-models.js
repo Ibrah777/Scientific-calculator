@@ -42,6 +42,21 @@ const LabModels=(()=>{
       for(let i=1;i<=n;i++){const q=1-p;p=(p*p*a+p*q*b)/(p*p*a+2*p*q*b+q*q*c);aa.push([i,p]);bb.push([i,1-p])}
       return {series:[series("Allèle A",aa),series("Allèle a",bb)],metrics:[metric("Fréquence finale A",p,""),metric("Fréquence finale a",1-p,"")]};
     }},
+
+    rlc_resonance:{title:"Résonance RLC série",subject:"Physique",formula:"|I| = U / √(R² + (ωL − 1/(ωC))²)",note:"Circuit RLC série idéal en régime sinusoïdal permanent, tension efficace constante. Le balayage est exprimé en multiples de la fréquence de résonance.",x:"Fréquence / fréquence de résonance",y:"Courant efficace (A)",params:[param("Résistance","Ω",5,100,5,20),param("Inductance","mH",10,100,5,50),param("Capacité","µF",1,100,1,10),param("Tension efficace","V",1,12,1,5)],run:([r,l,c,u])=>{
+      l*=1e-3;c*=1e-6;const w0=1/Math.sqrt(l*c),f0=w0/(2*pi),q=w0*l/r;
+      const at=x=>{const w=x*w0;return u/Math.hypot(r,w*l-1/(w*c))};
+      const points=Array.from({length:301},(_,i)=>{const x=.1+2.9*i/300;return [x,at(x)]});points.push([1,u/r]);points.sort((a,b)=>a[0]-b[0]);
+      return {series:[series("Courant efficace",points)],markers:[[1,u/r]],metrics:[metric("Résonance",f0,"Hz"),metric("Courant maximal",u/r,"A"),metric("Facteur de qualité",q,""),metric("Bande passante",r/(2*pi*l),"Hz")]};
+    }},
+    orbite_elliptique:{title:"Orbite elliptique idéale",subject:"Physique",formula:"r(ν) = a(1 − e²)/(1 + e cos ν)",note:"Problème à deux corps avec masse orbitante négligeable, corps central assimilé à une masse ponctuelle. L'anomalie vraie n'est pas proportionnelle au temps.",x:"Anomalie vraie (°)",y:"Distance au centre (km)",params:[param("Demi-grand axe","km",8000,40000,1000,15000),param("Excentricité","",0,.5,.05,.2)],run:([a,e])=>{
+      const mu=3.986004418e14,meters=a*1000,rp=a*(1-e),ra=a*(1+e),period=2*pi*Math.sqrt(meters**3/mu);
+      return {series:[series("Distance au centre",sample(360,v=>a*(1-e*e)/(1+e*Math.cos(v*pi/180))))],markers:[[0,rp],[180,ra]],metrics:[metric("Périastre",rp,"km"),metric("Apoastre",ra,"km"),metric("Période",period/3600,"h"),metric("Vitesse au périastre",Math.sqrt(mu*(2/(rp*1000)-1/meters))/1000,"km/s")]};
+    }},
+    tube_laminaire:{title:"Écoulement de Poiseuille",subject:"Physique",formula:"v(r) = Δp(R² − r²)/(4μL)",note:"Fluide newtonien incompressible, écoulement laminaire établi dans un tube circulaire. Le modèle reste affiché mais n'est pas applicable en régime turbulent.",x:"Position radiale (mm)",y:"Vitesse axiale (m/s)",params:[param("Rayon du tube","mm",.5,5,.5,2),param("Longueur","m",.5,5,.5,1),param("Différence de pression","Pa",10,500,10,100),param("Viscosité dynamique","mPa·s",1,20,1,5)],run:([r,l,dp,mu])=>{
+      const R=r*1e-3;mu*=1e-3;const max=dp*R*R/(4*mu*l),flow=pi*R*R*max/2,re=1000*max*R/mu;
+      return {series:[series("Profil de vitesse",Array.from({length:301},(_,i)=>{const x=-r+2*r*i/300;return [x,max*Math.max(0,1-(x/r)**2)]}))],metrics:[metric("Vitesse maximale",max,"m/s"),metric("Débit théorique",flow*1e6,"mL/s"),metric("Re (ρ = 1000 kg/m³)",re,""),metric("Hypothèse laminaire",re<2300?"Compatible (indicatif)":"Non garantie","")]};
+    }},
     ecosysteme:{title:"Proies et prédateurs",subject:"SVT",formula:"x′ = αx − βxy ; y′ = δxy − γy",note:"Lotka-Volterra idéal, populations continues sans capacité limite ; intégration RK4 en variables logarithmiques.",x:"Temps (unités arbitraires)",y:"Population (unités arbitraires)",params:[param("Proies initiales","",5,100,5,40),param("Prédateurs initiaux","",5,50,5,10),param("Croissance des proies α","",.1,1,.05,.6),param("Mortalité des prédateurs γ","",.1,1,.05,.4)],run:([x,y,a,c])=>{
       const b=.025,d=.0125,end=30,dt=.01;let u=Math.log(x),v=Math.log(y);
       const prey=[[0,x]],pred=[[0,y]],f=(u,v)=>[a-b*Math.exp(v),d*Math.exp(u)-c];
