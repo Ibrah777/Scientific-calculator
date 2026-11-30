@@ -786,6 +786,7 @@ def resoudre_poly(lhs,rhs,x):
     if not isinstance(lhs,s.Expr) or not isinstance(rhs,s.Expr) or (lhs.free_symbols|rhs.free_symbols)-{x}: raise ValueError("Équation polynomiale à une inconnue.")
     try: p=s.Poly(lhs-rhs,x)
     except s.PolynomialError: raise ValueError("Cette méthode est réservée aux polynômes de degré 0, 1 ou 2.")
+    if any(coef.is_real is not True or coef.is_finite is not True for coef in p.all_coeffs()): raise ValueError("Coefficients réels et finis requis.")
     steps=[f"Équation : {lhs} = {rhs}.",f"Regrouper : {p.as_expr()} = 0."]
     hints=["Ramener tous les termes dans le membre de gauche."]
     if p.is_zero: return lesson("Tous les réels",steps+["Identité 0 = 0."],hints)
