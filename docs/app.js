@@ -31,8 +31,8 @@ subjects.chimie.examples.push('formule("concentration","C",[1,2])','formule("dil
 subjects.svt.examples.push('formule("debit_cardiaque","Q",[70,70])');
 const frenchExamples={
   maths:["Calcule la dérivée de x² sin(x).","Résous 2x+3=7","Calcule l'intégrale de x^2 entre 0 et 3","Factorise x^2-5x+6","Trace sin(x) entre -3 et 3","Calcule 2,5 + 1,5"],
-  physique:["Convertis 250 km/h en m/s","Convertis 20 °C en K","Convertis 1 bar en Pa"],
-  chimie:["Équilibre la réaction H2 + O2 = H2O","Calcule la masse molaire de H2O","Calcule le pH d'un acide fort de 0,001 mol/L"],
+  physique:["Un objet de 2 kg se déplace à 36 km/h. Quelle est son énergie cinétique ?","Une voiture parcourt 150 km en 2 h. Quelle est sa vitesse moyenne en km/h ?","Calcule l’énergie électrique ; tension = 12 V ; résistance = 6 ohm ; durée = 2 min","Calcule le poids ; masse = 10 kg ; sur Mars","Quelle est la gravité sur Mars ?","Convertis 250 km/h en m/s","Convertis 20 °C en K","Convertis 1 bar en Pa"],
+  chimie:["Calcule la concentration ; masse soluté = 18 g ; masse molaire = 18 g/mol ; volume = 500 mL","Calcule la concentration ; masse soluté = 18 g ; soluté = H2O ; volume = 1 L","Équilibre la réaction H2 + O2 = H2O","Calcule la masse molaire de H2O","Calcule le pH d'un acide fort de 0,001 mol/L"],
   svt:["Calcule le croisement génétique AaBb avec AaBb","Traduis ARN AUGGCUUAA","Analyse l'ADN ACGTGCTA","Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans"]
 };
 let worker,busy=false,ready=false,serial=0,pending=null,timer=null,bootTimer=null;
@@ -168,6 +168,7 @@ $("clear").onclick=()=>{history=[];save()};
 $("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending);timer=setTimeout(()=>{if(busy){showError("Calcul interrompu après 45 secondes. Essaie une expression plus simple.");start()}},45000)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
+$("problemExample").onchange=()=>{const v=$("problemExample").value;if(!v)return;$("inputMode").value="francais";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=v;$("expression").focus();$("problemExample").value=""};
 showSubject("maths");renderHistory();
 const referenceCommand=new URLSearchParams(location.search).get("commande");
 if(referenceCommand&&referenceCommand.length<=500){$("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=referenceCommand}
