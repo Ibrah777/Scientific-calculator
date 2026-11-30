@@ -1,4 +1,4 @@
-const CACHE="scientifique-shell-1.6-alpha";
+const CACHE="scientifique-shell-1.7-alpha";
 const PY_CACHE="scientifique-python-0.27.7";
 const CDN="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
 const ASSETS=["./","index.html","style.css","app.js","graph.js","molecule.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js","guide.html","pwa.js"];
