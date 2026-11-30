@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.1 Alpha
+# Calculatrice scientifique — 1.2 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -205,3 +205,26 @@ Tests : `node tests/lab.test.js`.
 | `variations(x^2-4*x+3,1,x)` | dérivée, intervalles, signes et limites |
 
 Les matrices sont bornées à 6 × 6, le spectre et la diagonalisation à 4 × 4 numériques. Les variations sont limitées aux fractions de polynômes à coefficients rationnels de degré maximal 8. Elles conservent les zéros du dénominateur fourni, mais pas les restrictions déjà effacées à l'intérieur d'un argument simplifié. Les limites et signes peuvent rester indéterminés. Les inéquations et séries non résolues doivent être traitées comme telles. La commande domaine calcule un domaine de continuité, pas le domaine de définition universel d'une expression quelconque. Les nouveaux calculs ne constituent pas une preuve générale de la validité mathématique.
+
+## Statistiques et analyse numérique (1.2)
+
+| Commande | Fonction |
+|---|---|
+| `descriptives([1,2,3,4,5])` | 11 indicateurs, variance descriptive et corrigée |
+| `quantile([1,2,3,4],1/4)` | quantile type 7 par interpolation |
+| `correlation([1,2,3],[2,4,6])` | Pearson |
+| `regression([1,2,3],[2,4,6],1)` | moindres carrés, degré 1 à 5 ; résidus, R², RMSE, courbe et observations |
+| `normale(1.96)` | CDF normale, moyenne et écart-type facultatifs |
+| `normale_intervalle(-1,1)` | probabilité entre les bornes, moyenne et écart-type facultatifs |
+| `normale_quantile(0.975)` | quantile normal |
+| `poisson(3,2)` | P(X = k), lambda et k |
+| `binomiale_cdf(10,1/2,4)` | P(X ≤ k), n, p, k |
+| `exponentielle(2,1)` | P(X ≤ t), lambda et t |
+| `ic_moyenne([10,12,13,11,14],0.95)` | intervalle t bilatéral |
+| `ic_proportion(45,100,0.95)` | intervalle de Wilson |
+| `test_student([10,12,13,11,14],10,0.05)` | test t bilatéral à un échantillon, p-valeur |
+| `newton_num(x^2-2,x,1)` | Newton, résidu et itérations, tolérance facultative |
+| `dichotomie(x^2-2,x,1,2)` | encadrement d'une racine, tolérance facultative |
+| `integrale_num(sin(x),x,0,pi,100)` | Simpson composite avec comparaison à 2n subdivisions |
+
+Les séries sont limitées à 200 valeurs (la taille maximale de saisie/AST peut imposer une limite plus faible). Régression par équations normales sur abscisses centrées et mises à l'échelle ; données très mal conditionnées ou coûteuses non garanties. Pas d'extrapolation garantie. Le test t suppose des observations indépendantes et une population normale ou une approximation asymptotique appropriée. Les intervalles ne sont pas des probabilités a posteriori du paramètre. Newton est local ; la dichotomie et Simpson exigent que SymPy établisse la continuité sur l'intervalle de l'expression interprétée. Les arrondis et indicateurs d'erreur ne sont pas des garanties certifiées. Les calculs peuvent être interrompus après 45 secondes.
