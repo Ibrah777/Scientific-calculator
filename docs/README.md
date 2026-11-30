@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.7 Alpha
+# Calculatrice scientifique — 1.8 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -344,3 +344,9 @@ Le sous-ensemble SMILES accepte C, N, O, F, Cl, Br, I, liaisons simples/doubles/
 | `climat_equilibre(1361,0.3)` | irradiance W/m², albédo, émissivité facultative ; température effective K |
 
 Les séquences sont courtes (400 caractères au plus, et limite globale de saisie de 500 caractères). Alphabet non ambigu, pas de bases dégénérées, alignement d'une paire seulement ; score de gap linéaire et pas de test de significativité. Les ORF utilisent le code standard, ATG et stop standard ; pas de prédiction de gènes. Masse des protéines non modifiées seulement. SIR/SEIR supposent population fermée, mélange homogène et taux constants ; les courbes sont fictives et ne prédisent aucune épidémie. RK4 à pas fixe, pas de précision garantie. La datation suppose un système fermé et une fille stable. Les estimations sismiques supposent des trajets et vitesses idéalisés, sans localisation réelle. Le bilan climatique à zéro dimension ne représente pas la dynamique du climat.
+
+## Référentiel scientifique (1.8)
+
+Ouvrir [knowledge.html](knowledge.html). 173 fiches : 13 constantes, 8 planètes, 118 éléments (symboles et numéros atomiques, noms français pour une sélection), 24 formules et 10 molécules. Sources BIPM, NIST CODATA 2022, NASA NSSDCA, CIAAW 2024, OpenStax et PubChem. Les fiches sont un index pédagogique, pas une base exhaustive ; trois masses atomiques de référence sont incluses, les autres renvoient au moteur ou à CIAAW. Les données mesurées et arrondies sont nominales. Recherche et données locales, références externes consultables en ligne.
+
+Commandes : `constante("G")`, `planete("Mars")`, `planete("Terre","gravite")`. Champs : masse (kg), diametre (km), densite (kg/m³), gravite (m/s²), periode (jours), distance (km). Le lien d'une fiche préremplit une commande, sans exécution automatique. Le moteur conserve ses symboles historiques (e = nombre d'Euler, notamment). Tests : `node tests/knowledge.test.js`.
