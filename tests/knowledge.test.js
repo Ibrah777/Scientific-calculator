@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const k=require("../docs/knowledge.js");
 const d=require("../docs/knowledge-data.js");
 let n=0;function test(name,fn){fn();n++;console.log("OK "+name)}
-test("173 fiches uniques",()=>{assert.equal(k.entries.length,173);assert.equal(new Set(k.entries.map(e=>e.id)).size,173)});
+test("201 fiches uniques",()=>{assert.equal(k.entries.length,201);assert.equal(new Set(k.entries.map(e=>e.id)).size,201)});
 test("118 éléments",()=>assert.equal(k.search("","Éléments").length,118));
 test("Noms et masses des éléments",()=>{assert.equal(Object.keys(d.elementNames).length,118);assert.equal(Object.keys(d.elementWeights).length,84);assert.equal(d.elementWeights.Zr,"91.222");assert.equal(d.elementWeights.Tc,undefined)});
 test("8 planètes",()=>assert.equal(k.search("","Astronomie").length,8));
