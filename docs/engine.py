@@ -1090,7 +1090,212 @@ def variations(num,den,x):
     return out
 
 
+
+# Analyse numérique et statistiques, modèles explicitement bornés.
+def data_vector(values,minimum=1):
+    if not isinstance(values,list) or not minimum<=len(values)<=200: raise ValueError(f"Liste de {minimum} à 200 valeurs.")
+    for v in values: real(v,"donnée")
+    return values
+
+def paired_data(xs,ys,minimum=2):
+    data_vector(xs,minimum);data_vector(ys,minimum)
+    if len(xs)!=len(ys): raise ValueError("Listes de même taille.")
+    return len(xs)
+
+def quantile(values,p):
+    data_vector(values);probability(p)
+    ordered=sorted(values);i=p*(len(ordered)-1);j=int(s.floor(i));a=i-j
+    return (1-a)*ordered[j]+a*ordered[min(j+1,len(ordered)-1)]
+
+def descriptives(values):
+    data_vector(values);n=len(values);mean=sum(values)/n
+    ss=sum((v-mean)**2 for v in values);q1,med,q3=[quantile(values,p) for p in (s.Rational(1,4),s.Rational(1,2),s.Rational(3,4))]
+    out=result(mean,["Quartiles par interpolation linéaire de rang (n−1)p (type 7).","Variance empirique descriptive : division par n ; variance corrigée : n−1."])
+    rows=[["Effectif",str(n)],["Minimum",str(min(values))],["Q1",str(q1)],["Médiane",str(med)],["Q3",str(q3)],["Maximum",str(max(values))],["Moyenne",str(mean)],["Variance descriptive",str(ss/n)],["Écart-type descriptif",str(s.sqrt(ss/n))],["Variance corrigée",str(ss/(n-1)) if n>1 else "Non définie"],["Écart interquartile",str(q3-q1)]]
+    out["table"]={"headers":["Indicateur","Valeur"],"rows":rows}
+    return out
+
+def correlation(xs,ys):
+    n=paired_data(xs,ys);mx,my=sum(xs)/n,sum(ys)/n
+    xx=sum((v-mx)**2 for v in xs);yy=sum((v-my)**2 for v in ys)
+    if xx==0 or yy==0: raise ValueError("Corrélation indéfinie : série constante.")
+    xy=sum((a-mx)*(b-my) for a,b in zip(xs,ys))
+    return result(s.simplify(xy/s.sqrt(xx*yy)),["Coefficient de Pearson : covariance normalisée par les écarts-types.","Une corrélation ne prouve pas une causalité."])
+
+def regression(xs,ys,degree=s.S.One):
+    n=paired_data(xs,ys)
+    if degree.is_Integer is not True or not 1<=degree<=5 or len(set(xs))<=degree: raise ValueError("Degré entier de 1 à 5 et au moins degré+1 abscisses distinctes.")
+    degree=int(degree);x=s.Symbol("x")
+    # Centrage-réduction de l'axe des x avant les moindres carrés.
+    center=sum(xs)/n;scale=max(abs(v-center) for v in xs)
+    z=[(v-center)/scale for v in xs]
+    a=s.Matrix([[v**j for j in range(degree+1)] for v in z]);b=s.Matrix(ys)
+    coefs=(a.T*a).inv()*a.T*b
+    model=s.expand(sum(coefs[j]*((x-center)/scale)**j for j in range(degree+1)))
+    fitted=[s.simplify(model.subs(x,v)) for v in xs]
+    residuals=[v-w for v,w in zip(ys,fitted)];rss=sum(v*v for v in residuals)
+    mean=sum(ys)/n;tss=sum((v-mean)**2 for v in ys)
+    out=result(model,["Moindres carrés : minimiser la somme des résidus au carré.","Ajustement sur les données fournies, extrapolation non garantie."])
+    out["table"]={"headers":["x","y observé","y ajusté","Résidu"],"rows":[[str(v),str(w),str(y),str(r)] for v,w,y,r in zip(xs,ys,fitted,residuals)]}
+    out["steps"] += [f"Somme des carrés résiduels : {rss}.",f"R² : {s.simplify(1-rss/tss) if tss!=0 else 'Non défini (série constante)'}.",f"RMSE : {s.sqrt(rss/n)}."]
+    lo,hi=float(min(xs)),float(max(xs))
+    if -1e8<=lo<hi<=1e8:
+        out["curves"]=[{"label":"Ajustement","points":sample_curve(model,x,lo,hi)}]
+        out["scatter"]=[[float(v),float(w)] for v,w in zip(xs,ys)]
+    return out
+
+def normal_cdf(value,mean=s.S.Zero,sigma=s.S.One):
+    real(value,"x");real(mean,"moyenne");positive(sigma,"écart-type")
+    return result(s.N((1+s.erf((value-mean)/(sigma*s.sqrt(2))))/2,15),["P(X ≤ x), loi normale de moyenne μ et écart-type σ."])
+
+def normal_interval(a,b,mean=s.S.Zero,sigma=s.S.One):
+    real(a,"borne");real(b,"borne");real(mean,"moyenne");positive(sigma,"écart-type")
+    if a>b: raise ValueError("Bornes croissantes attendues.")
+    return result(s.N((s.erf((b-mean)/(sigma*s.sqrt(2)))-s.erf((a-mean)/(sigma*s.sqrt(2))))/2,15),["P(a ≤ X ≤ b) = F(b) − F(a)."])
+
+def normal_quantile(p,mean=s.S.Zero,sigma=s.S.One):
+    probability(p);real(mean,"moyenne");positive(sigma,"écart-type")
+    if not 0<p<1: raise ValueError("Probabilité strictement comprise entre 0 et 1.")
+    return result(s.N(mean+sigma*s.sqrt(2)*s.erfinv(2*p-1),15),["Quantile : F⁻¹(p) de la loi normale."])
+
+def poisson(lam,k):
+    nonnegative(lam,"lambda")
+    if k.is_Integer is not True or not 0<=k<=10000: raise ValueError("k entier de 0 à 10000.")
+    value=s.S.One if lam==0 and k==0 else s.exp(-lam)*lam**k/s.factorial(k)
+    return result(s.N(value,15),["P(X=k) = exp(−λ) λ^k/k! ; loi de Poisson."])
+
+def binomiale_cdf(n,p,k):
+    probability(p)
+    if n.is_Integer is not True or k.is_Integer is not True or not 0<=k<=n<=1000: raise ValueError("Entiers 0 ≤ k ≤ n ≤ 1000.")
+    value=sum(s.binomial(n,i)*p**i*(1-p)**(n-i) for i in range(int(k)+1))
+    return result(value,["P(X ≤ k) = somme des probabilités binomiales de 0 à k."])
+
+def exponentielle(lam,t):
+    positive(lam,"lambda");nonnegative(t,"temps")
+    return result(s.N(1-s.exp(-lam*t),15),["P(X ≤ t) = 1 − exp(−λt), loi exponentielle."])
+
+def student_cdf(t,df):
+    # mpmath est déjà une dépendance de SymPy.
+    import mpmath as mp
+    with mp.workdps(35):
+        x=mp.mpf(str(s.N(t,35)));v=mp.mpf(int(df))
+        q=mp.betainc(v/2,mp.mpf("0.5"),0,v/(v+x*x),regularized=True)/2
+        return float(1-q if x>=0 else q)
+
+def student_quantile(p,df):
+    lo,hi=-1.,1.
+    while student_cdf(hi,df)<p:
+        hi*=2
+        if hi>1e8: raise ValueError("Quantile hors limites.")
+    while student_cdf(lo,df)>p:
+        lo*=2
+        if lo< -1e8: raise ValueError("Quantile hors limites.")
+    for _ in range(70):
+        mid=(lo+hi)/2
+        if student_cdf(mid,df)<p:lo=mid
+        else:hi=mid
+    return (lo+hi)/2
+
+def sample_mean_se(values):
+    data_vector(values,2);n=len(values);mean=sum(values)/n
+    variance=sum((v-mean)**2 for v in values)/(n-1)
+    if variance==0: raise ValueError("Variance nulle : inférence de Student non applicable.")
+    return n,mean,s.sqrt(variance/n)
+
+def ic_moyenne(values,confidence=s.Rational(95,100)):
+    probability(confidence)
+    if not s.Rational(1,2)<=confidence<=s.Rational(999,1000): raise ValueError("Confiance entre 50 % et 99,9 %.")
+    n,mean,se=sample_mean_se(values);q=student_quantile((1+float(confidence))/2,n-1)
+    margin=q*float(se);lo,hi=float(mean)-margin,float(mean)+margin
+    return result(s.Interval(s.Float(lo,12),s.Float(hi,12)),["Intervalle de Student bilatéral : moyenne ± t × s/√n.",f"Degrés de liberté : {n-1}.","Échantillon indépendant, population normale ou approximation pour un grand échantillon."])
+
+def ic_proportion(k,n,confidence=s.Rational(95,100)):
+    probability(confidence)
+    if n.is_Integer is not True or k.is_Integer is not True or not 0<=k<=n or n<1 or not s.Rational(1,2)<=confidence<=s.Rational(999,1000): raise ValueError("Effectifs valides et confiance entre 50 % et 99,9 %.")
+    p=k/n;z=s.sqrt(2)*s.erfinv(confidence);d=1+z*z/n
+    center=(p+z*z/(2*n))/d;half=z*s.sqrt(p*(1-p)/n+z*z/(4*n*n))/d
+    return result(s.Interval(s.N(center-half,12),s.N(center+half,12)),["Intervalle de Wilson bilatéral pour une proportion binomiale.","Observations indépendantes et probabilité commune."])
+
+def test_student(values,mu,alpha=s.Rational(5,100)):
+    real(mu,"moyenne de référence");probability(alpha)
+    if not 0<alpha<1: raise ValueError("Seuil strictement entre 0 et 1.")
+    n,mean,se=sample_mean_se(values);t=(mean-mu)/se;p=2*student_cdf(-abs(t),n-1)
+    out=result(s.Float(p,12),["Test t bilatéral à un échantillon, H₀ : μ = μ₀.",f"Statistique t = {s.N(t,10)} ; ddl = {n-1}.","Rejet de H₀ au seuil choisi." if p<float(alpha) else "H₀ non rejetée au seuil choisi.","Échantillon indépendant, normalité ou approximation asymptotique. Ne pas rejeter H₀ ne prouve pas qu'elle est vraie."])
+    return out
+
+def numeric_callable(expr,x):
+    import math
+    univariate(expr,x)
+    fn=s.lambdify(x,expr,modules=["math"])
+    def evaluate(v):
+        try: y=float(fn(v))
+        except (ValueError,TypeError,OverflowError,ZeroDivisionError): raise ValueError("Fonction non réelle ou non définie au point évalué.")
+        if not math.isfinite(y): raise ValueError("Fonction non finie.")
+        return y
+    return evaluate
+
+def numeric_tol(tol):
+    positive(tol,"tolérance")
+    if not 1e-14<=float(tol)<=.1: raise ValueError("Tolérance entre 1e-14 et 0,1.")
+    return float(tol)
+
+def newton_num(expr,x,x0,tol=s.Rational(1,10**9)):
+    f=numeric_callable(expr,x);df=numeric_callable(s.diff(expr,x),x);v=float(real(x0,"point initial"));eps=numeric_tol(tol)
+    rows=[]
+    for i in range(100):
+        fv=f(v);rows.append([str(i),f"{v:.14g}",f"{fv:.6g}"])
+        if abs(fv)<=eps: break
+        slope=df(v)
+        if abs(slope)<1e-15: raise ValueError("Newton interrompu : dérivée trop proche de zéro.")
+        vnext=v-fv/slope
+        if vnext==v or not -1e12<vnext<1e12: raise ValueError("Newton interrompu : stagnation ou divergence.")
+        v=vnext
+    else: raise ValueError("Newton : convergence non atteinte en 100 itérations.")
+    out=result(s.Float(v,14),["xₙ₊₁ = xₙ − f(xₙ)/f′(xₙ).",f"Résidu absolu : {abs(fv):.6g}.","Convergence locale seulement ; résidu faible ne garantit pas l'erreur sur la racine."])
+    out["table"]={"headers":["Itération","x","f(x)"],"rows":rows}
+    return out
+
+def dichotomie(expr,x,a,b,tol=s.Rational(1,10**9)):
+    f=numeric_callable(expr,x);lo,hi=graph_bounds(a,b);eps=numeric_tol(tol)
+    dom=domaine(expr,x)
+    actual,t=univariate(expr,x)
+    interval=s.Interval(a,b)
+    if interval.is_subset(s.calculus.util.continuous_domain(actual,t,s.S.Reals)) is not True: raise ValueError("Continuité non établie sur l'intervalle.")
+    fl,fh=f(lo),f(hi);rows=[]
+    if fl==0:hi=lo
+    elif fh==0:lo=hi
+    elif (fl>0)==(fh>0): raise ValueError("Les bornes doivent encadrer un changement de signe.")
+    for i in range(200):
+        mid=(lo+hi)/2;fm=f(mid);rows.append([str(i),f"{lo:.12g}",f"{hi:.12g}",f"{mid:.12g}",f"{fm:.6g}"])
+        if fm==0:lo=hi=mid;break
+        if (hi-lo)/2<=eps:break
+        if mid in (lo,hi):raise ValueError("Précision machine atteinte.")
+        if (fl>0)==(fm>0):lo,fl=mid,fm
+        else:hi,fh=mid,fm
+    else: raise ValueError("Dichotomie non convergée.")
+    out=result(s.Float(mid,14),["Diviser l'intervalle en deux et conserver le changement de signe.",f"Demi-largeur finale : {(hi-lo)/2:.6g}.",f"Résidu : {abs(fm):.6g}.","Sous continuité et calcul exact, l'intervalle encadre une racine ; les arrondis numériques ne sont pas certifiés."])
+    out["table"]={"headers":["Itération","a","b","Milieu","f(m)"],"rows":rows}
+    return out
+
+def integrale_num(expr,x,a,b,n=s.Integer(100)):
+    f=numeric_callable(expr,x);lo,hi=graph_bounds(a,b)
+    if n.is_Integer is not True or not 2<=n<=10000 or n%2: raise ValueError("Nombre pair de subdivisions de 2 à 10000.")
+    n=int(n);actual,t=univariate(expr,x)
+    if s.Interval(a,b).is_subset(s.calculus.util.continuous_domain(actual,t,s.S.Reals)) is not True: raise ValueError("Continuité non établie sur l'intervalle.")
+    import math
+    def simpson(k):
+        h=(hi-lo)/k
+        return h/3*math.fsum([f(lo),f(hi)]+[(4 if i%2 else 2)*f(lo+i*h) for i in range(1,k)])
+    coarse,fine=simpson(n),simpson(2*n)
+    return result(s.Float(fine,15),["Règle de Simpson composite : pas h, poids 1,4,2,…,4,1.",f"Approximation avec {n} subdivisions : {coarse:.12g}.",f"Avec {2*n} subdivisions : {fine:.12g}.",f"Indicateur d'erreur |I₂ₙ−Iₙ|/15 : {abs(fine-coarse)/15:.6g} ; non garanti sans hypothèses de régularité."])
+
+
 FUNCTIONS={
+    "descriptives":descriptives,"quantile":quantile,"correlation":correlation,"regression":regression,
+    "normale":normal_cdf,"normale_intervalle":normal_interval,"normale_quantile":normal_quantile,
+    "poisson":poisson,"binomiale_cdf":binomiale_cdf,"exponentielle":exponentielle,
+    "ic_moyenne":ic_moyenne,"ic_proportion":ic_proportion,"test_student":test_student,
+    "newton_num":newton_num,"dichotomie":dichotomie,"integrale_num":integrale_num,
     "inegalite":inegalite,"domaine":domaine,"domaine_fraction":domaine_fraction,"complexe":complexe,
     "racines_complexes":racines_complexes,"division_poly":division_poly,"fractions_partielles":fractions_partielles,
     "poly_racines":poly_racines,"rang":rang,"echelon":echelon,"valeurs_propres":valeurs_propres,
@@ -1482,8 +1687,34 @@ def selftest():
     assert len(calculate("variations(x-1,x-1,x)")["table"]["rows"])==2
     for invalid in ['inegalite(x,"=",1,x)',"domaine_fraction(x,0,x)","rang([[1,2],[3]])","racines_complexes(1,0)","variations(sin(x),1,x)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    numerical={
+        "quantile([1,2,3,4],1/4)":"7/4",
+        "correlation([1,2,3],[2,4,6])":"1",
+        "regression([1,2,3],[2,4,6])":"2*x",
+        "regression([-1,0,1],[1,0,1],2)":"x**2",
+        "binomiale_cdf(2,1/2,1)":"3/4"
+    }
+    for expression,expected in numerical.items():
+        assert calculate(expression)["text"]==expected,expression
+    approximate={
+        "normale(0)":.5,"normale_intervalle(-1,1)":.682689492137,
+        "normale_quantile(0.5)":0,"poisson(1,0)":.367879441171,
+        "exponentielle(1,1)":.632120558829,"newton_num(x^2-2,x,1)":2**.5,
+        "dichotomie(x^2-2,x,1,2)":2**.5,"integrale_num(x^2,x,0,1)":1/3,
+        "test_student([1,2,3],2)":1
+    }
+    for expression,expected in approximate.items():
+        assert abs(float(calculate(expression)["text"])-expected)<1e-8,expression
+    assert len(calculate("descriptives([1,2,3])")["table"]["rows"])==11
+    ci=ic_moyenne([s.Integer(1),s.Integer(2),s.Integer(3)])
+    assert abs(float(student_quantile(.975,2))-4.30265272975)<1e-7
+    assert "Interval" in ci["text"]
+    assert "Interval" in calculate("ic_proportion(0,10)")["text"]
+    assert len(calculate("regression([1,2,3],[2,4,6])")["scatter"])==3
+    for invalid in ["correlation([1,1],[2,3])","regression([1,1],[2,3])","normale_quantile(1)","ic_moyenne([1,1])","dichotomie(1/x,x,-1,1)","integrale_num(1/x,x,-1,1)","newton_num(x^2+1,x,0)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
