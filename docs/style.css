@@ -2,3 +2,5 @@
 .math-result{overflow-x:auto;padding:16px 0;font-size:clamp(20px,4vw,32px);text-align:center}.math-result math{font-size:inherit}.math-result span{font-size:16px;color:var(--muted)}details{font-size:13px;color:var(--muted)}details pre{font-size:14px}summary{cursor:pointer}
 
 .graph-controls{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.graph-controls button{font-size:13px;padding:8px 12px}.graph-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin:8px 0}#graph{touch-action:none;cursor:grab}#graph:active{cursor:grabbing}[hidden]{display:none!important}
+
+#exampleSearch{display:block;width:100%;margin:6px 0 12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#10182a;color:var(--text);font:inherit}#exampleSearch:focus{outline:2px solid var(--accent)}
