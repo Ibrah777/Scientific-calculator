@@ -8,8 +8,8 @@ async function initialise() {
   await py.runPythonAsync("import types\nengine = types.ModuleType('engine')");
   py.globals.set("engine_source", await response.text());
   await py.runPythonAsync("exec(engine_source, engine.__dict__)\ndel engine_source");
-  const count = await py.runPythonAsync("engine.selftest()");
-  postMessage({type:"ready",count});
+  const count = await py.runPythonAsync("engine.smoke_test()");
+  postMessage({type:"ready",count,version:"1.0-rc.1"});
   return py;
 }
 ready = initialise();
