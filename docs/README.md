@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.6 Alpha
+# Calculatrice scientifique — 1.7 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -325,3 +325,22 @@ Trois expériences supplémentaires portent le total à douze : résonance RLC s
 | `cinetique_ordre(0.1,0.2,100,2)` | C0, k, t, ordre 0/1/2, courbe de concentration |
 
 Le sous-ensemble SMILES accepte C, N, O, F, Cl, Br, I, liaisons simples/doubles/triples, branches et cycles 1–9, avec 40 atomes lourds maximum. Pas de notation aromatique, charges, isotopes, complexes métalliques, stéréochimie, validation de stabilité chimique, canonisation ni nomenclature universelle. Les noms proposés correspondent à une chaîne identique du catalogue et non à une identification exhaustive. Les groupes fonctionnels sont des motifs heuristiques. Le schéma 2D montre la connectivité et non des angles, longueurs de liaison ou conformations calculés ; chevauchements possibles pour les graphes complexes. Les modèles thermodynamiques supposent les unités spécifiées, les modèles de solubilité négligent les activités non idéales et réactions secondaires ; les solutions initialement sursaturées ne sont pas traitées en précipitation.
+
+## Bio-informatique et sciences de la Terre (1.7)
+
+| Commande | Fonction |
+|---|---|
+| `alignement("ACGT","AGT")` | Needleman-Wunsch global ou Smith-Waterman avec option "local", score +2/-1/-2 |
+| `orf("ATGAAATAA")` | six cadres, ORF complets, longueur minimale facultative en acides aminés |
+| `proteine("MKLAV")` | composition et masse molaire moyenne approximative |
+| `kmers("ACGTACGT",2)` | fréquences de motifs chevauchants |
+| `sir([990,10,0],0.3,0.1,100,300)` | S,I,R initiaux ; beta, gamma, durée, pas |
+| `seir([990,0,10,0],0.3,0.2,0.1,100,300)` | S,E,I,R initiaux ; beta, sigma, gamma, durée, pas |
+| `lotka_volterra([40,9],0.6,0.025,0.0125,0.4,10,100)` | proies/prédateurs, alpha,beta,delta,gamma, durée et pas |
+| `datation_fille(1,3,5730)` | isotope père restant, fille finale, demi-vie, fille initiale facultative |
+| `distance_sismique(6,3,10)` | vitesses P et S km/s, retard s ; distance hypocentrale approchée |
+| `energie_sismique(6)` | ordre de grandeur d'énergie radiée en J |
+| `flux_geothermique(3,25)` | conductivité W/(m K), gradient K/km, résultat mW/m² |
+| `climat_equilibre(1361,0.3)` | irradiance W/m², albédo, émissivité facultative ; température effective K |
+
+Les séquences sont courtes (400 caractères au plus, et limite globale de saisie de 500 caractères). Alphabet non ambigu, pas de bases dégénérées, alignement d'une paire seulement ; score de gap linéaire et pas de test de significativité. Les ORF utilisent le code standard, ATG et stop standard ; pas de prédiction de gènes. Masse des protéines non modifiées seulement. SIR/SEIR supposent population fermée, mélange homogène et taux constants ; les courbes sont fictives et ne prédisent aucune épidémie. RK4 à pas fixe, pas de précision garantie. La datation suppose un système fermé et une fille stable. Les estimations sismiques supposent des trajets et vitesses idéalisés, sans localisation réelle. Le bilan climatique à zéro dimension ne représente pas la dynamique du climat.
