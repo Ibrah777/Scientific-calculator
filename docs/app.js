@@ -26,7 +26,7 @@ const frenchExamples={
   chimie:["Équilibre la réaction H2 + O2 = H2O","Calcule la masse molaire de H2O","Calcule le pH d'un acide fort de 0,001 mol/L"],
   svt:["Calcule le croisement génétique AaBb avec AaBb","Traduis ARN AUGGCUUAA","Analyse l'ADN ACGTGCTA","Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans"]
 };
-let worker,busy=false,ready=false,serial=0,pending=null;
+let worker,busy=false,ready=false,serial=0,pending=null,timer=null,bootTimer=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 let activeSubject="maths";
@@ -53,7 +53,7 @@ for(const [row,period] of periods.entries()){
     if(!symbol)continue;
     const button=make("button",symbol);button.type="button";button.style.gridRow=String(row+1);button.style.gridColumn=String(col+1);
     if(symbol.startsWith("*")){button.disabled=true;button.textContent=symbol==="*La"?"57–71":"89–103"}
-    else {button.prepend(make("small",String(symbols.indexOf(symbol)+1)));button.setAttribute("aria-label",symbol+" numéro atomique "+(symbols.indexOf(symbol)+1));button.onclick=()=>{$("expression").value='element("'+symbol+'")';$("expression").focus()}}
+    else {button.prepend(make("small",String(symbols.indexOf(symbol)+1)));button.setAttribute("aria-label",symbol+" numéro atomique "+(symbols.indexOf(symbol)+1));button.onclick=()=>{$("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));$("expression").value='element("'+symbol+'")';$("expression").focus()}}
     $("periodicTable").append(button);
   }
 }
@@ -71,18 +71,21 @@ for(const [key,subject] of Object.entries(subjects)){const b=make("button",subje
 for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
   const b=make("button",token);b.type="button";b.onclick=()=>{const el=$("expression");el.setRangeText(token,el.selectionStart,el.selectionEnd,"end");el.focus()};$("keys").append(b)
 }
-function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy}
+function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy;$("retryEngine").hidden=ready||busy}
 function start(){
-  ready=false;busy=false;updateButtons();$("status").textContent="Chargement de SymPy…";
-  const current=new Worker("worker.js");worker=current;
+  clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();pending=null;ready=false;busy=false;updateButtons();$("retryEngine").hidden=true;$("status").textContent="Chargement de SymPy…";
+  let current;try{current=new Worker("worker.js")}catch(error){engineFailure(String(error));return}worker=current;
+  bootTimer=setTimeout(()=>{if(current===worker)engineFailure("Chargement trop long. Vérifie la connexion puis réessaie.")},120000);
   current.onmessage=({data})=>{
     if(current!==worker)return;
-    if(data.type==="ready"){ready=true;$("status").textContent=data.count+" vérifications réussies";updateButtons()}
-    if(data.type==="fatal"){ready=false;busy=false;$("status").textContent="Moteur indisponible";showError(data.error);updateButtons()}
-    if(data.type==="result"&&data.id===pending?.id){const expression=pending.expression;pending=null;busy=false;updateButtons();display(data.result,expression)}
+    if(data.type==="ready"){clearTimeout(bootTimer);ready=true;$("status").textContent="Moteur prêt · "+data.count+" contrôles rapides";updateButtons()}
+    if(data.type==="fatal"){engineFailure(data.error)}
+    if(data.type==="result"&&data.id===pending?.id){clearTimeout(timer);const expression=pending.expression;pending=null;busy=false;updateButtons();display(data.result,expression)}
   };
-  current.onerror=event=>{if(current!==worker)return;ready=false;busy=false;$("status").textContent="Erreur du moteur";showError(event.message);updateButtons()};
+  current.onerror=event=>{if(current!==worker)return;engineFailure(event.message)};
 }
+function engineFailure(message){clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();worker=null;pending=null;ready=false;busy=false;$("status").textContent="Moteur indisponible";showError(message);updateButtons()}
+$("retryEngine").onclick=start;
 function showError(message){showInterpretation(null);const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();Graph.clear()}
 function mathNode(markup){
   if(!markup)return null;
@@ -146,13 +149,12 @@ function renderSolution(result,expression){
     const body=make("tbody","");for(const row of tableData.rows){const r=make("tr","");for(const value of row)r.append(make("td",String(value)));body.append(r)}table.append(body);wrap.append(table);$("result").append(wrap);
   }
   Graph.set(result);
-  history.unshift({expression,text:result.text.slice(0,500)});history=history.slice(0,40);save();
+  history.unshift({expression,mode:$("inputMode").value,text:String(result.text).slice(0,500)});history=history.slice(0,40);save();
 }
 function save(){try{localStorage.setItem("scientifique-history",JSON.stringify(history))}catch{}renderHistory()}
-function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
+function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("inputMode").value=["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
 $("clear").onclick=()=>{history=[];save()};
-$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending)};
+$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending);timer=setTimeout(()=>{if(busy){showError("Calcul interrompu après 45 secondes. Essaie une expression plus simple.");start()}},45000)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
 showSubject("maths");renderHistory();start();
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
