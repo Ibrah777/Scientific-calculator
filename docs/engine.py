@@ -1967,7 +1967,164 @@ def cinetique_ordre(c0,k,t,order):
     return out
 
 
+
+# Bio-informatique et géophysique : modèles pédagogiques, séquences courtes.
+def nucleotides(seq):
+    seq=sequence_clean(seq,"ACGTU")
+    if "T" in seq and "U" in seq:raise ValueError("Ne pas mélanger thymine et uracile.")
+    return seq
+
+def alignement(a,b,mode="global"):
+    a,b=nucleotides(a),nucleotides(b)
+    if ("T" in a and "U" in b) or ("U" in a and "T" in b):raise ValueError("Comparer deux séquences du même alphabet.")
+    if mode not in ("global","local"):raise ValueError("Mode global ou local.")
+    n,m=len(a),len(b);gap=-2
+    dp=[[0]*(m+1) for _ in range(n+1)];trace=[[0]*(m+1) for _ in range(n+1)]
+    if mode=="global":
+        for i in range(1,n+1):dp[i][0]=i*gap;trace[i][0]=2
+        for j in range(1,m+1):dp[0][j]=j*gap;trace[0][j]=3
+    best=(0,0,0)
+    for i in range(1,n+1):
+        for j in range(1,m+1):
+            scores=[dp[i-1][j-1]+(2 if a[i-1]==b[j-1] else -1),dp[i-1][j]+gap,dp[i][j-1]+gap]
+            value=max(scores)
+            if mode=="local" and value<=0:continue
+            dp[i][j]=value;trace[i][j]=scores.index(value)+1
+            if value>best[0]:best=(value,i,j)
+    score,i,j=best if mode=="local" else (dp[n][m],n,m)
+    end_a,end_b=i,j;aa=[];bb=[]
+    while i or j:
+        d=trace[i][j]
+        if d==0:break
+        if d==1:aa.append(a[i-1]);bb.append(b[j-1]);i-=1;j-=1
+        elif d==2:aa.append(a[i-1]);bb.append("-");i-=1
+        else:aa.append("-");bb.append(b[j-1]);j-=1
+    aa="".join(reversed(aa));bb="".join(reversed(bb));middle="".join("|" if x==y else " " if "-" in (x,y) else "." for x,y in zip(aa,bb))
+    matches=middle.count("|");length=len(aa)
+    out=result(score,["Needleman-Wunsch (global) ou Smith-Waterman (local). Score : +2 identité, −1 substitution, −2 par caractère de gap.","Un alignement optimal est retourné ; les égalités sont départagées dans l'ordre diagonale, haut, gauche.","Identité calculée sur toutes les colonnes alignées, gaps inclus ; pas de significativité statistique."])
+    out["alignment"]=[aa,middle,bb]
+    out["table"]={"headers":["Indicateur","Valeur"],"rows":[["Colonnes",str(length)],["Identités",str(matches)],["Identité (%)",f"{100*matches/length:.2f}" if length else "Non définie"],["Intervalle A (1-indexé)",f"{i+1}–{end_a}" if length else "Vide"],["Intervalle B (1-indexé)",f"{j+1}–{end_b}" if length else "Vide"]]}
+    return out
+
+def orf(sequence,minimum=s.Integer(1)):
+    seq=nucleotides(sequence).replace("U","T")
+    if minimum.is_Integer is not True or not 1<=minimum<=130:raise ValueError("Longueur minimale en acides aminés : entier 1 à 130.")
+    rev=seq.translate(str.maketrans("ACGT","TGCA"))[::-1]
+    rows=[]
+    for strand,data in (("+",seq),("-",rev)):
+        for frame in range(3):
+            starts=[]
+            for pos in range(frame,len(data)-2,3):
+                codon=data[pos:pos+3]
+                if codon=="ATG":starts.append(pos)
+                if codon in ("TAA","TAG","TGA"):
+                    for start in starts:
+                        count=(pos-start)//3
+                        if count<minimum:continue
+                        protein="".join(CODONS[data[k:k+3].replace("T","U")] for k in range(start,pos,3))
+                        a,b=(start+1,pos+3) if strand=="+" else (len(seq)-pos-2,len(seq)-start)
+                        rows.append([strand+str(frame+1),str(a),str(b),str(count),protein])
+                    starts=[]
+    rows.sort(key=lambda r:(-int(r[3]),int(r[1]),r[0]))
+    out=result(len(rows),["Recherche des ORF complets sur six cadres, départ ATG et stop TAA/TAG/TGA (code standard).","Coordonnées 1-indexées inclusives sur la séquence fournie ; le stop est inclus dans les coordonnées, exclu de la protéine.","Un ORF n'est pas une preuve d'expression ou de fonction biologique."])
+    out["table"]={"headers":["Cadre","Début","Fin","Acides aminés","Traduction"],"rows":rows}
+    return out
+
+AA_MASSES=dict(zip("ARNDCQEGHILKMFPSTWYV",map(s.Rational,["89.093","174.201","132.118","133.103","121.158","146.145","147.130","75.067","155.155","131.173","131.173","146.188","149.211","165.190","115.131","105.093","119.119","204.226","181.189","117.146"])))
+def proteine(sequence):
+    seq=sequence_clean(sequence,"ARNDCQEGHILKMFPSTWYV")
+    mass=sum(AA_MASSES[a] for a in seq)-(len(seq)-1)*s.Rational("18.015")
+    rows=[[a,str(seq.count(a)),f"{100*seq.count(a)/len(seq):.2f}"] for a in AA_MASSES if a in seq]
+    out=result(s.N(mass,10),["Masse molaire moyenne approximative d'une chaîne peptidique linéaire non modifiée : somme des acides aminés libres moins une H₂O par liaison peptidique.","Ne tient pas compte des modifications post-traductionnelles, ponts disulfure, structures ou charges."],"g/mol")
+    out["table"]={"headers":["Acide aminé","Effectif","Pourcentage"],"rows":rows}
+    return out
+
+def kmers(sequence,k):
+    seq=nucleotides(sequence)
+    if k.is_Integer is not True or not 1<=k<=min(8,len(seq)):raise ValueError("k entier de 1 à 8, inférieur ou égal à la longueur.")
+    from collections import Counter
+    k=int(k);counts=Counter(seq[i:i+k] for i in range(len(seq)-k+1))
+    out=result(len(counts),["Comptage des sous-séquences chevauchantes de longueur k, sans circularisation ni regroupement des compléments inverses."])
+    out["table"]={"headers":["Motif","Effectif"],"rows":[[a,str(n)] for a,n in sorted(counts.items(),key=lambda p:(-p[1],p[0]))]}
+    return out
+
+def population_modele(initial,rates,duration,steps,model):
+    import math
+    n=3 if model=="SIR" else 4
+    if not isinstance(initial,list) or len(initial)!=n or not isinstance(rates,list) or len(rates)!=n-1:raise ValueError("Nombre de compartiments ou taux incorrect.")
+    for v in initial:nonnegative(v,"population initiale")
+    for v in rates:nonnegative(v,"taux")
+    total=sum(initial);phys_real(total,"population totale",True);phys_real(duration,"durée",True)
+    if steps.is_Integer is not True or not 1<=steps<=2000:raise ValueError("Nombre de pas entier de 1 à 2000.")
+    total=float(total);end=float(duration);rates=list(map(float,rates));steps=int(steps);h=end/steps
+    if not math.isfinite(total) or total>1e12 or not math.isfinite(end) or h*max(rates)>0.25:raise ValueError("Pas trop grand ou données hors limites : augmenter le nombre de pas.")
+    y=[float(v)/total for v in initial];points=[[[0,v*total]] for v in y]
+    def derivative(v):
+        if model=="SIR":
+            a,i,r=v;beta,gamma=rates;infection=beta*a*i;recovery=gamma*i
+            return [-infection,infection-recovery,recovery]
+        a,e,i,r=v;beta,sigma,gamma=rates;infection=beta*a*i;progress=sigma*e;recovery=gamma*i
+        return [-infection,infection-progress,progress-recovery,recovery]
+    def add(a,b,f):return [x+f*z for x,z in zip(a,b)]
+    for j in range(steps):
+        k1=derivative(y);k2=derivative(add(y,k1,h/2));k3=derivative(add(y,k2,h/2));k4=derivative(add(y,k3,h))
+        y=[v+h*(a+2*b+2*c+d)/6 for v,a,b,c,d in zip(y,k1,k2,k3,k4)]
+        if any(not math.isfinite(v) or v< -1e-10 for v in y) or abs(sum(y)-1)>1e-8:raise ValueError("Intégration instable : réduire le pas.")
+        for p,v in zip(points,y):p.append([(j+1)*h,v*total])
+    labels=["S","I","R"] if n==3 else ["S","E","I","R"]
+    infected=points[-2];peak=max(infected,key=lambda p:p[1])
+    out=result(s.Matrix([s.Float(v*total,12) for v in y]),[f"Modèle compartimental {model} fermé, mélange homogène, taux constants ; intégration RK4 à pas fixe.",f"Pic infectieux parmi les points échantillonnés : {peak[1]:.6g} à t={peak[0]:.6g}.","Modèle illustratif sans estimation de paramètres, pas une prévision épidémiologique ou médicale."])
+    out["curves"]=[{"label":name,"points":p} for name,p in zip(labels,points)]
+    out["table"]={"headers":["Compartiment","Initial","Final"],"rows":[[name,str(a),f"{v*total:.8g}"] for name,a,v in zip(labels,initial,y)]}
+    return out
+
+def sir(initial,beta,gamma,duration,steps=s.Integer(300)):
+    return population_modele(initial,[beta,gamma],duration,steps,"SIR")
+
+def seir(initial,beta,sigma,gamma,duration,steps=s.Integer(300)):
+    return population_modele(initial,[beta,sigma,gamma],duration,steps,"SEIR")
+
+def lotka_volterra(initial,alpha,beta,delta,gamma,duration,steps=s.Integer(300)):
+    if not isinstance(initial,list) or len(initial)!=2:raise ValueError("Deux populations initiales.")
+    for v in initial:nonnegative(v,"population")
+    for v in (alpha,beta,delta,gamma):nonnegative(v,"coefficient")
+    t,x,y=s.symbols("t x y")
+    out=ode_numeric([alpha*x-beta*x*y,delta*x*y-gamma*y],t,[x,y],s.S.Zero,initial,duration,steps,"Runge-Kutta 4")
+    if any(v< -1e-9 for curve in out["curves"] for _,v in curve["points"]):raise ValueError("Population négative : réduire le pas.")
+    out["steps"].append("Modèle de Lotka-Volterra idéal, sans capacité limite ; pas de prévision écologique réelle.")
+    return out
+
+def datation_fille(parent,daughter,half_life,initial_daughter=s.S.Zero):
+    phys_real(parent,"isotope père restant",True);nonnegative(daughter,"isotope fils");nonnegative(initial_daughter,"isotope fils initial");phys_real(half_life,"demi-vie",True)
+    if daughter<initial_daughter:raise ValueError("Quantité fille finale inférieure à l'initiale.")
+    return result(s.simplify(half_life*s.log(1+(daughter-initial_daughter)/parent)/s.log(2)),["t=t½ ln(1+(D−D₀)/P)/ln 2.","Système fermé, une fille stable produite par désintégration, mêmes unités de quantité ; âge dans l'unité de la demi-vie."])
+
+def distance_sismique(vp,vs,delay):
+    phys_real(vp,"vitesse P",True);phys_real(vs,"vitesse S",True);nonnegative(delay,"retard S−P")
+    if vp<=vs:raise ValueError("La vitesse P doit dépasser la vitesse S.")
+    return result(vp*vs*delay/(vp-vs),["d=Δt/(1/vS−1/vP), trajet identique et vitesses constantes.","Vitesses km/s, retard s ; distance hypocentrale approchée, pas nécessairement distance épicentrale."],"km")
+
+def energie_sismique(magnitude):
+    real(magnitude,"magnitude")
+    if not -2<=magnitude<=10:raise ValueError("Magnitude hors intervalle pédagogique.")
+    return result(s.N(10**(s.Rational("1.5")*magnitude+s.Rational("4.8")),10),["Relation empirique approximative log₁₀(E/J)=1,5 M+4,8 ; magnitude de moment.","Ordre de grandeur de l'énergie radiée, non mesure exacte."],"J")
+
+def flux_geothermique(conductivity,gradient):
+    phys_real(conductivity,"conductivité thermique",True);real(gradient,"gradient")
+    return result(conductivity*gradient,["Norme signée du flux sortant pour gradient de température positif vers la profondeur : q=k·gradient.","Conductivité W/(m·K), gradient K/km ; résultat en mW/m²."],"mW/m²")
+
+def climat_equilibre(solar,albedo,emissivity=s.S.One):
+    phys_real(solar,"irradiance solaire",True);probability(albedo);probability(emissivity)
+    if emissivity==0:raise ValueError("Émissivité strictement positive.")
+    sigma=s.Rational("5.670374419e-8");absorbed=solar*(1-albedo)/4
+    value=(absorbed/(emissivity*sigma))**s.Rational(1,4)
+    return result(s.N(value,10),["Bilan radiatif à zéro dimension : (1−A)S/4=εσT⁴.","Température d'équilibre effective d'un modèle gris homogène, sans dynamique atmosphérique ou océanique ; pas une prévision du climat."],"K")
+
+
 FUNCTIONS={
+    "alignement":alignement,"orf":orf,"proteine":proteine,"kmers":kmers,
+    "sir":sir,"seir":seir,"lotka_volterra":lotka_volterra,"datation_fille":datation_fille,
+    "distance_sismique":distance_sismique,"energie_sismique":energie_sismique,"flux_geothermique":flux_geothermique,"climat_equilibre":climat_equilibre,
     "molecule":molecule,"molecule_nom":molecule_nom,"insaturation":insaturation,"isomeres_formule":isomeres_formule,
     "solubilite":solubilite,"solubilite_ion_commun":solubilite_ion_commun,"gibbs":gibbs,
     "constante_equilibre":constante_equilibre,"van_t_hoff":van_t_hoff,"arrhenius":arrhenius,"cinetique_ordre":cinetique_ordre,
@@ -2032,6 +2189,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "alignement":{0,1,2},"orf":{0},"proteine":{0},"kmers":{0},
     "molecule":{0},"molecule_nom":{0},"insaturation":{0},"isomeres_formule":{0,1},
     "conique":{0},"coordonnees":{1,2},
     "inegalite":{1},
@@ -2510,8 +2668,27 @@ def selftest():
     assert abs(float(calculate("solubilite_ion_commun(1e-10,[1,1],[0.1,0])")["text"])-1e-9)<1e-15
     for invalid in ['molecule("c1ccccc1")','molecule("C(C)(C)(C)(C)C")','molecule("C1CC")','molecule("[NH4+]")','molecule("C()")','insaturation("CH8")',"solubilite(0,[1,1])","gibbs(1,1,0)","cinetique_ordre(1,1,1,3)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    bioadvanced={
+        'alignement("ACGT","ACGT")':"8",'alignement("ACGT","AGT")':"4",
+        'alignement("TTACGT","ACGTAA","local")':"8",'orf("ATGAAATAA")':"1",
+        'orf("TTATTTCAT")':"1",'kmers("AAAA",2)':"1",
+        "datation_fille(1,3,5730)":"11460","distance_sismique(6,3,10)":"60","flux_geothermique(3,25)":"75"
+    }
+    for expression,expected in bioadvanced.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert calculate('orf("ATGAAATAA")')["table"]["rows"][0]==["+1","1","9","2","MK"]
+    assert abs(float(calculate('proteine("GG")')["text"])-132.119)<1e-8
+    assert abs(float(calculate("climat_equilibre(1361,0.3)")["text"])-254.578)<0.02
+    assert abs(float(calculate("energie_sismique(6)")["text"])-10**13.8)/10**13.8<1e-8
+    for expression in ["sir([990,10,0],0.3,0.1,100,300)","seir([990,0,10,0],0.3,0.2,0.1,100,300)"]:
+        curves0=calculate(expression)["curves"]
+        assert abs(sum(c["points"][-1][1] for c in curves0)-1000)<1e-5
+        assert all(v>=-1e-7 for c in curves0 for _,v in c["points"])
+    assert len(calculate("lotka_volterra([40,9],0.6,0.025,0.0125,0.4,10,100)")["curves"])==2
+    for invalid in ['alignement("AT","AU")','orf("AXT")','proteine("AX")','kmers("A",2)',"sir([1,0,0],100,1,10,1)","distance_sismique(3,6,1)","datation_fille(0,1,1)","climat_equilibre(1361,2)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+15
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
