@@ -13,6 +13,8 @@ subjects.physique.examples.push("lancer(20,45)","gaz(1,300,1)","projectile(10,45
 subjects.chimie.description="Équilibrage moléculaire et ionique, hydrates, composition, avancement, titrages, équilibres et cinétique. Concentrations en mol/L sauf indication.";
 subjects.chimie.examples.push('element("Fe")','composition("CuSO4·5H2O")','equilibre("Fe[2+]=Fe[3+]+e[-]")','equilibre("MnO4[-]+H[+]+e[-]=Mn[2+]+H2O")','avancement_chimie("H2+O2=H2O",[4,1,0])',"concentration(0.1,0.5)","beer_lambert(100,1,0.01)","conductivite([0.005,0.007],[10,10])","ph_acide(0.1,4.76)","ph_base(0.01)","tampon(4.76,0.1,0.1)","titrage(0.1,20,0.1,20)","titrage(0.1,20,0.1,20,4.76)","quotient([-1,1],[0.2,0.4],3)","nernst(0.77,1,0.1)","ordre1(0.1,0.02,50)");
 subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
+subjects.svt.description="Génétique mendélienne et des populations, ADN/ARN, enzymologie, évolution, écologie, géologie et physiologie. Modèles pédagogiques avec hypothèses explicites.";
+subjects.svt.examples.push('croisement("Aa","Aa")','croisement("AaBb","AaBb")','transcription("ATGC")','transcription("GCAT","matrice")','traduction("AUGGCUUAA")','mutations("ACGT","AGGT")',"alleles(25,50,25)","selection(0.5,1,0.9,0.7,30)","enzyme(10,2,2)","shannon([10,20,30])","simpson([5,5])","densite_population(100,20)","capture_recapture(9,9,4)","datation(1/4,5730)","tectonique(100,1000000)","gradient_geothermique(10,70,2)","profondeur_echo(1500,2)","debit_cardiaque(70,70)","ventilation(12,500)","potentiel_nernst(1,140,5)");
 subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
 let worker,busy=false,ready=false,serial=0,pending=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
@@ -95,10 +97,12 @@ function display(result,expression){
   }else $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
   $("steps").replaceChildren();
   if(result.steps?.length){const list=make("ol","");for(const step of result.steps)list.append(make("li",step));$("steps").append(make("h3","Méthode"),list)}
-  if(result.table && Array.isArray(result.table.headers) && Array.isArray(result.table.rows)){
+  for(const [label,tableData] of [["",result.table],["Échiquier de croisement",result.punnett]]){
+    if(!tableData || !Array.isArray(tableData.headers) || !Array.isArray(tableData.rows))continue;
+    if(label)$("result").append(make("h3",label));
     const wrap=make("div","");wrap.className="result-table";const table=make("table",""),head=make("thead",""),tr=make("tr","");
-    for(const header of result.table.headers){const th=make("th",header);th.scope="col";tr.append(th)}head.append(tr);table.append(head);
-    const body=make("tbody","");for(const row of result.table.rows){const r=make("tr","");for(const value of row)r.append(make("td",String(value)));body.append(r)}table.append(body);wrap.append(table);$("result").append(wrap);
+    for(const header of tableData.headers){const th=make("th",header);th.scope="col";tr.append(th)}head.append(tr);table.append(head);
+    const body=make("tbody","");for(const row of tableData.rows){const r=make("tr","");for(const value of row)r.append(make("td",String(value)));body.append(r)}table.append(body);wrap.append(table);$("result").append(wrap);
   }
   Graph.set(result);
   history.unshift({expression,text:result.text.slice(0,500)});history=history.slice(0,40);save();
