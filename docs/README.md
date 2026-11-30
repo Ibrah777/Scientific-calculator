@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.3 Alpha
+# Calculatrice scientifique — 1.4 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -252,3 +252,27 @@ Les séries sont limitées à 200 valeurs (la taille maximale de saisie/AST peut
 | `inverse_fourier(exp(-pi*k^2),k,x)` | transformée inverse |
 
 Le calcul vectoriel se limite aux coordonnées cartésiennes. Les points critiques sont restreints aux polynômes rationnels à deux variables de degré maximal 4 et aux ensembles finis symboliquement résolubles ; la classification est locale. Le solveur EDO symbolique peut renvoyer des solutions implicites ou échouer ; les domaines et l'unicité ne sont pas prouvés. Euler et RK4 utilisent un pas fixe (1 à 2000 pas), sans estimation d'erreur certifiée ou solveur de systèmes raides. Les transformées suivent les conventions de SymPy, avec conditions de convergence à contrôler ; un objet non évalué n'est pas une solution explicite. Les listes de variables doivent utiliser des symboles non réservés, par exemple t, x, y, v, p, k.
+
+## Géométrie analytique et vectorielle (1.4)
+
+| Commande | Fonction |
+|---|---|
+| `produit_scalaire([1,2],[3,4])` | produit scalaire 2D ou 3D |
+| `produit_vectoriel([1,0,0],[0,1,0])` | produit vectoriel 3D |
+| `produit_mixte([1,0,0],[0,1,0],[0,0,1])` | volume orienté |
+| `distance_points([0,0],[3,4])` | distance euclidienne |
+| `angle_vecteurs([1,0],[1,1])` | angle non orienté, radians et degrés |
+| `projection([2,3],[1,0])` | projection orthogonale sur une direction |
+| `droite_intersection([0,0],[1,1],[0,2],[1,-1])` | deux droites A+λu, B+μv, en 2D ou 3D |
+| `plan_droite([0,0,0],[0,0,1],[0,0,2],[0,0,1])` | droite A+λu, plan de point B et normale n |
+| `plans_intersection([1,0,0],[1,0,0],[0,2,0],[0,1,0])` | deux plans définis chacun par point et normale |
+| `distance_plan([0,0,3],[0,0,1],[0,0,1])` | point A, point B du plan, normale n |
+| `distance_droite([0,3],[0,0],[1,0])` | point A, point B de la droite, direction u |
+| `cercle([1,2],3)` | équation, aire, périmètre et dessin |
+| `sphere([0,0,0],2)` | équation, aire et volume |
+| `conique("ellipse",[0,0],3,2)` | ellipse, hyperbole ou parabole à axes alignés |
+| `rotation2d([1,0],pi/2)` | rotation directe en radians ; centre facultatif |
+| `translation([1,2],[3,4])` | translation |
+| `coordonnees([1,pi/2],"polaire","cartesien")` | conversions sans changement de dimension |
+
+Conventions : coordonnées polaires (r, θ), cylindriques (ρ, θ, z), sphériques (r, θ, φ) avec φ colatitude depuis +z. Tous les angles sont en radians. Les points et vecteurs ont des coordonnées numériques réelles finies. Pour les coniques, fournir les demi-axes positifs a et b ; la parabole est y−cy=(x−cx)²/(4a), avec b=0. Les constructions planes emploient des échelles égales ; les droites et coniques non bornées ne sont dessinées que sur des portions finies. La géométrie 3D fournit les résultats algébriques, sans moteur de construction 3D interactif dédié. Le tracé est échantillonné et non une preuve.
