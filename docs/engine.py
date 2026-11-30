@@ -2057,7 +2057,7 @@ def population_modele(initial,rates,duration,steps,model):
     total=sum(initial);phys_real(total,"population totale",True);phys_real(duration,"durée",True)
     if steps.is_Integer is not True or not 1<=steps<=2000:raise ValueError("Nombre de pas entier de 1 à 2000.")
     total=float(total);end=float(duration);rates=list(map(float,rates));steps=int(steps);h=end/steps
-    if not math.isfinite(total) or total>1e12 or not math.isfinite(end) or h*max(rates)>0.25:raise ValueError("Pas trop grand ou données hors limites : augmenter le nombre de pas.")
+    if not math.isfinite(total) or total<=0 or total>1e12 or not math.isfinite(end) or end<=0 or any(not math.isfinite(v) for v in rates) or h*max(rates)>0.25:raise ValueError("Pas trop grand ou données hors limites : augmenter le nombre de pas.")
     y=[float(v)/total for v in initial];points=[[[0,v*total]] for v in y]
     def derivative(v):
         if model=="SIR":
@@ -2688,7 +2688,7 @@ def selftest():
     for invalid in ['alignement("AT","AU")','orf("AXT")','proteine("AX")','kmers("A",2)',"sir([1,0,0],100,1,10,1)","distance_sismique(3,6,1)","datation_fille(0,1,1)","climat_equilibre(1361,2)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+15
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
