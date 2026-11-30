@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.2
+# Calculatrice scientifique — 0.3
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -29,7 +29,15 @@ Pour GitHub Pages, sélectionner la branche main et le dossier /docs dans Settin
 
 - Entrée structurée, point décimal, multiplication explicite et radians.
 - Chimie : éléments courants, espèces neutres, pas encore d'ions ni d'hydrates.
-- Graphes échantillonnés : pas de tracé implicite, zoom ni intersections pour l'instant.
+- Graphes échantillonnés : zoom et déplacement sur les données existantes, 5 courbes maximum, intersections symboliques finies, tangentes et surfaces 3D filaires. Pas encore de tracé implicite ni de rééchantillonnage automatique au zoom.
 - Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ; rendu MathML natif avec accès au LaTeX et au texte lorsque disponible.
 - Conversion dimensionnelle, tableaux d'avancement nommés, statistiques avancées, génétique mendélienne, géologie et physiologie à développer.
 - Le mode hors connexion et l'installation doivent être testés sur de vrais appareils.
+
+### Exemples graphiques
+
+- `curves([sin(x),cos(x)],x,-6,6)` : plusieurs courbes.
+- `intersection(x^2,1,x,-2,2)` : solutions sur un intervalle.
+- `tangente(x^2,x,1,-2,2)` : tangente en x = 1.
+- `surface(sin(x)*cos(y),x,y,-3,3,-3,3)` : surface 3D.
+- `lancer(20,45)` : trajectoire idéale animée (vitesse en m/s, angle en degrés).
