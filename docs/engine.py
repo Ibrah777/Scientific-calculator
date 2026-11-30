@@ -911,7 +911,35 @@ def formule(name,target,values):
     return lesson(roots[0] if len(roots)==1 else s.FiniteSet(*roots),steps,["Identifier la grandeur cherchée et les unités.","Isoler la grandeur dans la relation avant de remplacer les données."],[f"Résidu de la relation pour chaque solution : {[s.simplify(residual.subs(sy[target],r)) for r in roots]}."],units[target])
 
 
+
+def resoudre_reel(lhs,rhs,x):
+    if not isinstance(x,s.Symbol) or not isinstance(lhs,s.Expr) or not isinstance(rhs,s.Expr) or (lhs.free_symbols|rhs.free_symbols)-{x}:
+        raise ValueError("Équation à une inconnue réelle attendue.")
+    try:
+        p=s.Poly(lhs-rhs,x)
+        if p.is_zero or p.degree()<=2:
+            return resoudre_poly(lhs,rhs,x)
+    except s.PolynomialError:
+        pass
+    roots=s.solveset(lhs-rhs,x,domain=s.S.Reals)
+    return lesson(roots,["Résoudre l'équation sur les réels avec SymPy.","Un ensemble conditionnel indique que le moteur n'a pas trouvé de forme explicite."],["Regrouper les termes dans un membre."],["Attention : le domaine de définition initial peut avoir été modifié par simplification."])
+
+def derive_fr(expr,x):
+    if not isinstance(x,s.Symbol) or not isinstance(expr,s.Expr) or expr.free_symbols-{x}: raise ValueError("Expression à une variable attendue.")
+    try: return deriver_detail(expr,x)
+    except ValueError:
+        return result(s.diff(expr,x),["Dérivation symbolique ; étapes détaillées non disponibles pour cette expression."])
+
+def primitive_fr(expr,x):
+    if not isinstance(x,s.Symbol) or not isinstance(expr,s.Expr) or expr.free_symbols-{x}: raise ValueError("Expression à une variable attendue.")
+    try: return primitive_detail(expr,x)
+    except ValueError:
+        value=s.integrate(expr,x)
+        return result(value,["Intégration symbolique ; ajouter une constante si une primitive explicite a été trouvée."])
+
+
 FUNCTIONS={
+    "resoudre_reel":resoudre_reel,"derive_fr":derive_fr,"primitive_fr":primitive_fr,
     "resoudre":resoudre_poly,"deriver_detail":deriver_detail,"primitive_detail":primitive_detail,
     "systeme_detail":systeme_detail,"verifier":verifier,"formule":formule,
     "croisement":cross_genotype,"transcription":transcription,"traduction":traduction,"mutations":mutations,
@@ -981,9 +1009,122 @@ def calculate(text):
     if isinstance(value,str): raise ValueError("Une chaîne seule n'est pas un calcul.")
     return result(value)
 
-def calculate_json(text):
+
+# Interpréteur déterministe : aucune requête réseau ni évaluation de code utilisateur.
+NAT_NUMBER=r"[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+-]?\d+)?"
+NAT_FUNCTIONS={"sin","cos","tan","asin","acos","atan","sqrt","exp","ln","log","abs"}
+NAT_CONSTANTS={"pi","e","I","inf"}
+def nat_number(text):
+    if not re.fullmatch(NAT_NUMBER,text.strip()): raise ValueError("Nombre décimal attendu.")
+    return text.strip().replace(",",".")
+
+def nat_math(text):
+    # Remplacement limité aux expressions mathématiques, jamais aux formules chimiques.
+    text=text.strip().replace("−","-").replace("×","*").replace("÷","/").replace("π","pi")
+    text=re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+",lambda m:"^("+m[0].translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻","0123456789-"))+")",text)
+    text=re.sub(r"(?<=\d),(?=\d)",".",text)
+    text=text.replace("^","**")
+    tokens=re.findall(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z][A-Za-z0-9]*|\*\*|[+\-*/()]",text)
+    if "".join(tokens)!=re.sub(r"\s+","",text): raise ValueError("Expression mathématique non reconnue.")
+    if not tokens: raise ValueError("Expression mathématique manquante.")
+    out=[]
+    for i,token in enumerate(tokens):
+        if token[0].isalpha() and token not in NAT_FUNCTIONS|NAT_CONSTANTS and len(token)!=1:
+            raise ValueError("Nom ambigu : "+token+". Utiliser * pour les produits de variables.")
+        if token in NAT_FUNCTIONS and (i+1==len(tokens) or tokens[i+1]!="("): raise ValueError("Utiliser des parenthèses après "+token+".")
+        if i:
+            prev=tokens[i-1]
+            end=prev==")" or prev[0].isalnum() or prev[0]=="."
+            begin=token=="(" or token[0].isalnum() or token[0]=="."
+            if end and begin and not(prev in NAT_FUNCTIONS and token=="("):
+                if (prev[0].isdigit() or prev[0]==".") and (token[0].isdigit() or token[0]=="."): raise ValueError("Deux nombres consécutifs : opérateur manquant.")
+                out.append("*")
+        out.append(token)
+    return "".join(out)
+
+def nat_variable(expr,explicit=None):
+    if explicit:
+        if not re.fullmatch(r"[a-zA-Z]",explicit) or explicit in CONSTANTS: raise ValueError("Variable réservée ou invalide ; utiliser x ou t.")
+        return explicit
+    names=set(re.findall(r"(?<![A-Za-z0-9_.])[A-Za-z][A-Za-z0-9]*",expr))-NAT_FUNCTIONS-NAT_CONSTANTS
+    if len(names)>1: raise ValueError("Plusieurs variables : préciser « par rapport à x ».")
+    var=next(iter(names),"x")
+    if var in CONSTANTS: raise ValueError("Variable réservée : "+var+". Utiliser x ou t.")
+    return var
+
+def nat_quote(text):
+    return json.dumps(text,ensure_ascii=False)
+
+def interpret_fr(text):
+    if not isinstance(text,str) or not text.strip() or len(text)>500: raise ValueError("Saisir une demande de 1 à 500 caractères.")
+    text=" ".join(text.strip().replace("’","'").split()).rstrip("?!")
+    text=re.sub(r"\s*(?:s'il te plaît|s'il vous plaît|stp)$","",text,flags=re.I).rstrip()
+    # Une ponctuation finale n'est pas nécessaire ; ne pas retirer le point d'un nombre seul.
+    if text.endswith(".") and not re.fullmatch(NAT_NUMBER,text): text=text[:-1].rstrip()
+    def match(pattern): return re.fullmatch(pattern,text,flags=re.I)
+    m=match(r"(?:convertis|convertir|conversion de)\s+("+NAT_NUMBER+r")\s+(.+?)\s+(?:en|vers)\s+(.+)")
+    if m:
+        aliases={"°C":"degC","°F":"degF","celsius":"degC","fahrenheit":"degF","kelvin":"K"}
+        def units(v):
+            v=v.strip()
+            return aliases.get(v,aliases.get(v.lower(),v))
+        return f"convertir({nat_number(m[1])},{nat_quote(units(m[2]))},{nat_quote(units(m[3]))})"
+    m=match(r"(?:(?:calcule|calculer|donne|trouve)\s+)?(?:la\s+)?masse molaire\s+(?:de|du|d')\s*(\S+)")
+    if m: return "masse("+nat_quote(m[1])+")"
+    m=match(r"(?:[ée]quilibre|[ée]quilibrer)\s+(?:la r[ée]action\s+|l'[ée]quation\s+)?(.+)")
+    if m: return "equilibre("+nat_quote(m[1].replace("→","=").replace("->","="))+")"
+    m=match(r"(?:(?:calcule|calculer|donne)\s+)?(?:le\s+)?croisement(?:\s+g[ée]n[ée]tique)?\s+([A-Za-z]{2,6})\s+(?:avec|et|x|×)\s+([A-Za-z]{2,6})")
+    if m: return "croisement("+nat_quote(m[1])+","+nat_quote(m[2])+")"
+    m=match(r"(?:traduis|traduire|traduction de)\s+(?:(?:l'|la s[ée]quence\s+)?(?:ADN|ARN)\s+)?([ACGTU]+)")
+    if m: return "traduction("+nat_quote(m[1])+")"
+    m=match(r"(?:transcris|transcrire|transcription de)\s+(?:l'ADN\s+|ADN\s+)?([ACGT]+)(?:\s+(codant|matrice))?")
+    if m: return "transcription("+nat_quote(m[1])+","+nat_quote((m[2] or "codant").lower())+")"
+    m=match(r"(?:analyse|analyser)\s+(?:l'ADN|ADN)\s+([ACGT]+)")
+    if m: return "adn("+nat_quote(m[1])+")"
+    m=match(r"(?:(?:calcule|calculer|trouve)\s+)?(?:l'[âa]ge|[âa]ge|datation)(?:\s+d'une roche)?\s+(?:dont il reste|avec)\s+("+NAT_NUMBER+r")\s*%\s*(?:de l'isotope initial)?\s*(?:,?\s*(?:et\s+)?(?:une\s+)?demi-vie(?:\s+de)?\s+("+NAT_NUMBER+r")\s*(?:ans?|ann[ée]es?)?)?")
+    if m:
+        if not m[2]: raise ValueError("Il manque la demi-vie de l'isotope. Exemple : âge avec 25 % et demi-vie de 5730 ans.")
+        return f"datation(({nat_number(m[1])})/100,{nat_number(m[2])})"
+    m=match(r"(?:(?:calcule|calculer|donne)\s+)?(?:le\s+)?pH\s+(?:de|d'un acide fort de)\s+("+NAT_NUMBER+r")\s*mol/L")
+    if m: return f"ph_acide({nat_number(m[1])})"
+    m=match(r"(?:(?:calcule|calculer|trouve)\s+)?(?:la\s+)?d[ée]riv[ée]e\s+(?:de\s+)?(.+?)(?:\s+par rapport [àa]\s+([A-Za-z]))?")
+    if m:
+        expr=nat_math(m[1]);return f"derive_fr({expr},{nat_variable(expr,m[2])})"
+    m=match(r"(?:(?:calcule|calculer|trouve)\s+)?(?:une?\s+|la\s+)?primitive\s+(?:de\s+)?(.+?)(?:\s+par rapport [àa]\s+([A-Za-z]))?")
+    if m:
+        expr=nat_math(m[1]);return f"primitive_fr({expr},{nat_variable(expr,m[2])})"
+    m=match(r"(?:(?:calcule|calculer)\s+)?(?:l'int[ée]grale|int[ée]grale)\s+de\s+(.+?)\s+(?:entre|de)\s+(.+?)\s+(?:et|[àa])\s+(.+?)(?:\s+par rapport [àa]\s+([A-Za-z]))?")
+    if m:
+        expr=nat_math(m[1]);return f"integrate({expr},{nat_variable(expr,m[4])},{nat_math(m[2])},{nat_math(m[3])})"
+    m=match(r"(?:r[ée]sous|r[ée]soudre)\s+(?:l'[ée]quation\s+)?(.+?)\s*=\s*(.+?)(?:\s+(?:en|pour)\s+([A-Za-z]))?")
+    if m:
+        lhs,rhs=nat_math(m[1]),nat_math(m[2]);return f"resoudre_reel({lhs},{rhs},{nat_variable(lhs+'+'+rhs,m[3])})"
+    m=match(r"(?:trace|tracer|repr[ée]sente)\s+(?:la courbe de\s+)?(.+?)\s+(?:entre|de)\s+(.+?)\s+(?:et|[àa])\s+(.+)")
+    if m:
+        expr=nat_math(m[1]);return f"plot({expr},{nat_variable(expr)},{nat_math(m[2])},{nat_math(m[3])})"
+    m=match(r"(?:factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier)\s+(.+)")
+    if m:
+        verb=text.split()[0].lower();command="factor" if verb.startswith("factor") else "simplify" if verb.startswith("simpl") else "expand"
+        return f"{command}({nat_math(m[1])})"
+    m=match(r"(?:calcule|calculer|combien font)\s+(.+)")
+    if m: return nat_math(m[1])
+    raise ValueError("Demande non reconnue ou incomplète. Choisir un exemple en français, préciser les données ou utiliser une commande.")
+
+def dispatch(text,mode="auto"):
+    if mode not in ("auto","commande","francais"): raise ValueError("Mode inconnu.")
+    # En automatique, les phrases ont un préfixe suivi d'un espace ; les appels
+    # de fonctions tels que convertir(...) gardent leur syntaxe habituelle.
+    natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
+    if not natural: return calculate(text)
+    command=interpret_fr(text)
+    value=calculate(command)
+    value["interpreted"]=command
+    return value
+
+
+def calculate_json(text,mode="auto"):
     try:
-        return json.dumps(calculate(text),ensure_ascii=False,allow_nan=False)
+        return json.dumps(dispatch(text,mode),ensure_ascii=False,allow_nan=False)
     except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError) as error:
         return json.dumps({"error":str(error)},ensure_ascii=False)
 
@@ -1096,7 +1237,29 @@ def selftest():
     assert calculate("deriver_detail(exp(x^2),x)")["hints"]
     for invalid in ["resoudre(sin(x),0,x)","primitive_detail(sin(x),x)",'formule("ohm","I",[12,0])']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7
+    natural_cases={
+        "Calcule la dérivée de x² sin(x).":"x**2*cos(x) + 2*x*sin(x)",
+        "Convertis 250 km/h en m/s.":"625/9",
+        "Convertis 20 °C en K":"5863/20",
+        "Calcule 2,5 + 1,5":"4",
+        "Résous 2x+3=7":"{2}",
+        "Calcule l'intégrale de x^2 entre 0 et 3":"9",
+        "Équilibre la réaction H2 + O2 = H2O.":"2 H2 + O2 → 2 H2O",
+        "Calcule la masse molaire de H2O":"18.01500000",
+        "Traduis ARN AUGGCUUAA":"MA*",
+        "Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans.":"11460"
+    }
+    for expression,expected in natural_cases.items():
+        actual=dispatch(expression)["text"]
+        if expression.startswith("Calcule la masse"): assert abs(float(actual)-18.015)<1e-8
+        elif expression.startswith("Calcule la dérivée"): assert s.simplify(parse(actual)-parse(expected))==0
+        else: assert actual==expected,(expression,actual,expected)
+    assert dispatch("Calcule le croisement génétique AaBb avec AaBb")["interpreted"]=='croisement("AaBb","AaBb")'
+    assert dispatch("Trace sin(x) entre -3 et 3")["points"]
+    assert dispatch("convertir(90,\"km/h\",\"m/s\")")["text"]=="25"
+    for invalid in ["Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial","Convertis 1 kg en m","Calcule xy","Calcule la météo demain"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
