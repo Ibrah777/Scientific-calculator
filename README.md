@@ -2,7 +2,7 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 0.9 (expérimentale)
+## Version 1.0 RC1 (candidate à validation)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
@@ -18,7 +18,7 @@ Application scientifique indépendante pour les mathématiques, la physique, la 
 - Interpréteur français local : formulations prédéfinies, conversions, calcul symbolique, chimie et SVT ; aucun service d’IA distant.
 - Laboratoire virtuel : neuf expériences réglables, courbes interactives, mesures théoriques et export PNG/CSV.
 - Recherche des commandes par discipline.
-- Base d'application web installable (PWA).
+- PWA : guide intégré, relance du moteur, limite de temps des calculs, notification de mise à jour et cache séparé des ressources Python.
 
 ## Lancer le projet
 
@@ -36,6 +36,7 @@ Ouvrir http://localhost:8000. Une connexion est nécessaire pour le premier char
 python -m pip install sympy==1.13.3
 python docs/engine.py
 node tests/lab.test.js
+node tests/ui.test.js
 ```
 
 Voir [la documentation technique](docs/README.md) pour les limites et la publication.
@@ -49,3 +50,7 @@ Voir [la documentation technique](docs/README.md) pour les limites et la publica
 - Résolutions pédagogiques et tests de référence.
 
 Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des logiciels scientifiques professionnels.
+
+## Validation avant version stable
+
+La RC1 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
