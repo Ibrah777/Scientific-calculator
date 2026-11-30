@@ -26,3 +26,4 @@ jobs:
       - run: node tests/lab.test.js
       - run: node tests/molecule.test.js
       - run: node tests/knowledge.test.js
+      - run: node tests/notebook.test.js
