@@ -3,8 +3,8 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const root=path.join(__dirname,"..","docs");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const manifest=JSON.parse(read("manifest.webmanifest"));
-const pages=["index.html","lab.html","guide.html"];
-const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js"];
+const pages=["index.html","lab.html","guide.html","knowledge.html"];
+const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js","knowledge-data.js","knowledge.js","knowledge-ui.js"];
 let checks=0;
 function test(name,fn){fn();checks++;console.log("OK "+name)}
 for(const name of js)test("Syntaxe "+name,()=>new vm.Script(read(name),{filename:name}));
@@ -21,4 +21,5 @@ test("Cache hors ligne",()=>{const assets=JSON.parse(read("sw.js").match(/const 
 test("Contrôles communs",()=>{for(const p of pages)for(const id of ["installApp","updateApp","networkStatus"])assert.ok(read(p).includes('id="'+id+'"'))});
 test("Contrôles calculatrice",()=>{for(const id of [...read("app.js").matchAll(/\$\("([^"]+)"\)/g)].map(m=>m[1]))assert.ok(read("index.html").includes('id="'+id+'"'),id)});
 test("Contrôles laboratoire",()=>{for(const id of [...read("lab.js").matchAll(/\$\("([^"]+)"\)/g)].map(m=>m[1]))assert.ok(read("lab.html").includes('id="'+id+'"'),id)});
+test("Contrôles référentiel",()=>{for(const id of ["knowledgeSearch","knowledgeCategory","knowledgeCount","knowledgeResults","knowledgeMore"])assert.ok(read("knowledge.html").includes('id="'+id+'"'))});
 console.log(checks+" vérifications interface réussies");
