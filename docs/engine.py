@@ -105,7 +105,7 @@ def atoms(formula):
             if len(stack)==1 or not stack[-1]: raise ValueError("Parenthèses invalides.")
             group=stack.pop()
         elif re.fullmatch(r"[A-Z][a-z]?",t):
-            if t not in MASSES: raise ValueError(f"Élément non pris en charge : {t}")
+            if t not in ELEMENTS: raise ValueError(f"Élément inconnu : {t}")
             group={t:1}
         else: raise ValueError("Indice inattendu.")
         n=1
@@ -117,27 +117,13 @@ def atoms(formula):
     return stack[0]
 
 def masse(formula):
-    composition=atoms(formula)
+    composition,charge=species(formula)
+    if not composition or any(e not in MASSES for e in composition): raise ValueError("Masse atomique non renseignée.")
     terms=[s.Rational(MASSES[e])*n for e,n in composition.items()]
     return result(s.N(sum(terms),10), [f"{e} : {n} × {MASSES[e]}" for e,n in composition.items()], "g/mol")
 
 def equilibre(equation):
-    if not isinstance(equation,str) or len(equation)>220 or equation.count("=")!=1:
-        raise ValueError("Exemple : equilibre(\"C3H8+O2=CO2+H2O\").")
-    left,right=([f.strip() for f in side.split("+")] for side in equation.split("="))
-    formulas=left+right
-    if len(formulas)>12: raise ValueError("Trop d'espèces.")
-    counts=[atoms(f) for f in formulas]
-    elements=sorted(set().union(*counts))
-    matrix=s.Matrix([[c.get(e,0)*(1 if j<len(left) else -1) for j,c in enumerate(counts)] for e in elements])
-    basis=matrix.nullspace()
-    if len(basis)!=1: raise ValueError("Pas de solution unique à un facteur près.")
-    v=basis[0]; scale=s.ilcm(*[x.q for x in v]); coefficients=[int(x*scale) for x in v]
-    if all(x<0 for x in coefficients): coefficients=[-x for x in coefficients]
-    if any(x<=0 for x in coefficients): raise ValueError("Pas d'équilibrage positif pour ces espèces.")
-    labels=[(str(c)+" " if c!=1 else "")+f for c,f in zip(coefficients,formulas)]
-    return result(" + ".join(labels[:len(left)])+" → "+" + ".join(labels[len(left):]),
-        ["Conservation de chaque élément : "+", ".join(elements), "Résolution du système linéaire stœchiométrique.", "Coefficients entiers minimaux : "+str(coefficients)])
+    return equilibre_chimie(equation)
 
 def hardy(p):
     probability(p); q=1-p
@@ -476,7 +462,176 @@ def energie_repos(m):
 def de_broglie(p):
     return result(s.Rational("6.62607015e-34")/positive(p,"quantité de mouvement"),["λ = h/p ; p en kg·m/s."],"m")
 
+
+# Catalogue des 118 symboles, dans l'ordre des numéros atomiques.
+ELEMENTS="H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split()
+MASSES.update(dict(zip(
+    "Be Sc Ti V Ga Ge As Se Kr Rb Sr Y Zr Nb Mo Ru Rh Pd Cd In Sn Sb Te Xe Cs La Ce Pr Nd Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Bi Th Pa".split(),
+    "9.0122 44.956 47.867 50.942 69.723 72.630 74.922 78.971 83.798 85.468 87.62 88.906 91.224 92.906 95.95 101.07 102.91 106.42 112.41 114.82 118.71 121.76 127.60 131.29 132.91 138.91 140.12 140.91 144.24 150.36 151.96 157.25 158.93 162.50 164.93 167.26 168.93 173.05 174.97 178.49 180.95 183.84 186.21 190.23 192.22 195.08 196.97 200.59 204.38 208.98 232.04 231.04".split()
+)))
+
+def element(symbol):
+    if not isinstance(symbol,str) or symbol not in ELEMENTS: raise ValueError("Symbole chimique exact attendu, par exemple Fe.")
+    z=ELEMENTS.index(symbol)+1
+    mass=MASSES.get(symbol)
+    return result(f"{symbol} — Z = {z} ; masse atomique relative : "+(mass if mass else "non renseignée"),
+        ["Le numéro atomique Z est le nombre de protons.", "Masses atomiques usuelles arrondies, non adaptées aux calculs isotopiques de précision." if mass else "Pour cet élément, utiliser les données de l’isotope concerné."])
+
+def species(formula):
+    if not isinstance(formula,str) or not formula or len(formula)>100: raise ValueError("Espèce chimique invalide.")
+    if formula=="e[-]": return {},-1
+    match=re.fullmatch(r"(.+?)\[(\d*)([+-])\]",formula)
+    charge=0
+    if match:
+        formula=match[1]; charge=int(match[2] or "1")*(1 if match[3]=="+" else -1)
+        if not 1<=abs(charge)<=20: raise ValueError("Charge ionique hors limites.")
+    counts={}
+    for i,part in enumerate(re.split("[·.]",formula)):
+        m=re.fullmatch(r"(\d+)?(.+)",part)
+        if not m or (i==0 and m[1]): raise ValueError("Coefficient initial interdit ; hydrates : CuSO4·5H2O.")
+        scale=int(m[1] or "1")
+        if not 1<=scale<=1000: raise ValueError("Coefficient d'hydrate hors limites.")
+        for e,n in atoms(m[2]).items(): counts[e]=counts.get(e,0)+scale*n
+    return counts,charge
+
+def split_reaction(equation):
+    if not isinstance(equation,str) or len(equation)>220 or equation.count("=")!=1: raise ValueError("Une équation avec = ; ions Fe[3+], Cl[-], e[-].")
+    left,right=([p.strip() for p in re.split(r"\+(?![^\[]*\])",side)] for side in equation.split("="))
+    formulas=left+right
+    if not 2<=len(formulas)<=12 or any(not f for f in formulas): raise ValueError("De 2 à 12 espèces non vides.")
+    if len(set(formulas))!=len(formulas): raise ValueError("Simplifier les espèces identiques des deux côtés et les doublons.")
+    parsed=[species(f) for f in formulas]
+    keys=sorted(set().union(*(c for c,q in parsed)))
+    rows=[[c.get(e,0)*(1 if j<len(left) else -1) for j,(c,q) in enumerate(parsed)] for e in keys]
+    rows.append([q*(1 if j<len(left) else -1) for j,(c,q) in enumerate(parsed)])
+    matrix=s.Matrix(rows)
+    basis=matrix.nullspace()
+    if len(basis)!=1: raise ValueError("Équilibrage non unique ou impossible avec ces seules espèces.")
+    v=basis[0]; scale=s.ilcm(*[x.q for x in v]); coefficients=[int(x*scale) for x in v]
+    if all(x<0 for x in coefficients): coefficients=[-x for x in coefficients]
+    if any(x<=0 for x in coefficients): raise ValueError("Pas d'équilibrage strictement positif.")
+    assert matrix*s.Matrix(coefficients)==s.zeros(matrix.rows,1)
+    return left,right,coefficients,keys
+
+def equilibre_chimie(equation):
+    left,right,coefs,keys=split_reaction(equation)
+    formulas=left+right
+    labels=[(str(c)+" " if c!=1 else "")+f for c,f in zip(coefs,formulas)]
+    return result(" + ".join(labels[:len(left)])+" → "+" + ".join(labels[len(left):]),
+        ["Conservation des éléments : "+", ".join(keys)+".","Conservation de la charge électrique totale.","Coefficients entiers minimaux : "+str(coefs)])
+
+def composition(formula):
+    counts,charge=species(formula)
+    if not counts: raise ValueError("Pas de masse molaire pour l'électron dans ce modèle.")
+    missing=[e for e in counts if e not in MASSES]
+    if missing: raise ValueError("Masse atomique non renseignée : "+", ".join(missing))
+    terms={e:s.Rational(MASSES[e])*n for e,n in counts.items()}
+    total=sum(terms.values())
+    out=result(s.N(total,10),["Masse des électrons négligée pour les ions.",f"Charge : {charge:+d}.","Pourcentages massiques calculés avec les masses usuelles."],"g/mol")
+    out["table"]={"headers":["Élément","Atomes","Masse (g/mol)","% massique"],"rows":[[e,str(counts[e]),str(s.N(m,7)),str(s.N(100*m/total,6))] for e,m in terms.items()]}
+    return out
+
+def avancement_chimie(equation,initial):
+    left,right,coefs,keys=split_reaction(equation)
+    formulas=left+right
+    if not isinstance(initial,list) or len(initial)!=len(formulas): raise ValueError("Une quantité initiale en mol par espèce, dans l'ordre de l'équation.")
+    for x in initial: nonnegative(x,"quantité")
+    signed=[-c if i<len(left) else c for i,c in enumerate(coefs)]
+    xi=min(n/(-a) for n,a in zip(initial,signed) if a<0)
+    final=[n+a*xi for n,a in zip(initial,signed)]
+    limiting=[f for f,a,n in zip(formulas,signed,final) if a<0 and n==0]
+    out=result(xi,["Réaction supposée totale ; équation équilibrée automatiquement.","Réactifs limitants : "+", ".join(limiting)+".","nᵢ = nᵢ,₀ + νᵢξ."],"mol")
+    out["table"]={"headers":["Espèce","ν","Initial (mol)","À ξ","Final (mol)"],"rows":[[f,str(a),str(n),str(n)+" "+("+" if a>0 else "−")+" "+str(abs(a))+"ξ",str(end)] for f,a,n,end in zip(formulas,signed,initial,final)]}
+    return out
+
+def concentration(n,v):
+    return result(nonnegative(n,"quantité")/positive(v,"volume"),["C = n/V ; n en mol, V en L."],"mol/L")
+
+def beer_lambert(epsilon,l,c):
+    return result(positive(epsilon,"epsilon")*positive(l,"longueur")*nonnegative(c,"concentration"),
+        ["A = εℓC ; ε en L/(mol·cm), ℓ en cm, C en mol/L. Solution diluée."])
+
+def conductivite(lambdas,concentrations):
+    if not isinstance(lambdas,list) or not isinstance(concentrations,list) or not 1<=len(lambdas)==len(concentrations)<=20: raise ValueError("Deux listes de même taille.")
+    return result(sum(nonnegative(a,"conductivité molaire")*nonnegative(b,"concentration") for a,b in zip(lambdas,concentrations)),
+        ["σ = Σλᵢcᵢ ; λ en S·m²/mol et c en mol/m³. Solution diluée."],"S/m")
+
+def ideal_ph(acid,base,ka=None):
+    # Bilan de charge en solution idéale, Kw = 10^-14 à 25 °C.
+    import math
+    a,b=float(acid),float(base)
+    k=None if ka is None else float(ka)
+    if not 0<=a<=10 or not 0<=b<=10 or (k is not None and not 1e-14<=k<=1e4): raise ValueError("Concentrations 0 à 10 mol/L ; Ka entre 10^-14 et 10^4.")
+    def charge(p):
+        h=10**(-p)
+        negative=a if k is None else a*k/(k+h)
+        return h+b-1e-14/h-negative
+    lo,hi=-2.,16.
+    for _ in range(90):
+        mid=(lo+hi)/2
+        if charge(mid)>0: lo=mid
+        else: hi=mid
+    return (lo+hi)/2
+
+def ph_acide(c,pka=None):
+    positive(c,"concentration")
+    if pka is not None: real(pka,"pKa")
+    k=None if pka is None else 10**(-pka)
+    return result(s.Float(ideal_ph(c,0,k),10),["Acide monoprotique fort si pKa absent ; sinon acide faible.","Bilan de charge et autoprotolyse de l'eau à 25 °C, solution idéale."])
+
+def ph_base(c):
+    return result(s.Float(ideal_ph(0,positive(c,"concentration")),10),["Base forte monovalente, solution idéale à 25 °C."])
+
+def tampon(pka,acide,base):
+    return result(real(pka,"pKa")+s.log(positive(base,"base")/positive(acide,"acide"),10),
+        ["Henderson-Hasselbalch : pH = pKa + log([A−]/[HA]).","Approximation tampon, concentrations d'équilibre dans les mêmes unités."])
+
+def titrage(ca,va,cb,vb,pka=None):
+    positive(ca,"Ca");positive(va,"Va");positive(cb,"Cb");nonnegative(vb,"Vb")
+    if pka is not None: real(pka,"pKa")
+    k=None if pka is None else 10**(-pka)
+    veq=ca*va/cb
+    def at(v):
+        return ideal_ph(ca*va/(va+v),cb*v/(va+v),k)
+    out=result(s.Float(at(vb),10),[f"Volume équivalent = {veq} (même unité que Va).","Acide monoprotique titré par une base forte monovalente, solution idéale à 25 °C.","Courbe : pH en fonction du volume ajouté (même unité que Va)."])
+    maxv=float(max(2*veq,vb))
+    points=[[v,at(v)] for i in range(401) for v in [maxv*i/400]]
+    points.append([float(veq),at(veq)]);points.sort(key=lambda p:p[0])
+    out["curves"]=[{"label":"pH selon le volume ajouté","points":points}]
+    out["markers"]=[[float(veq),at(veq)]]
+    return out
+
+def quotient_raction(coefficients,activities):
+    if not isinstance(coefficients,list) or not isinstance(activities,list) or not 1<=len(coefficients)==len(activities)<=20: raise ValueError("Deux listes de même taille.")
+    for a in coefficients:
+        if getattr(a,"is_Integer",False) is not True or a==0 or abs(a)>20: raise ValueError("Coefficients stœchiométriques entiers non nuls.")
+    q=s.prod(positive(a,"activité")**n for n,a in zip(coefficients,activities))
+    return q
+
+def quotient(coefficients,activities,k=None):
+    q=quotient_raction(coefficients,activities)
+    steps=["Q = Π aᵢ^νᵢ, activités sans dimension ; réactifs négatifs, produits positifs."]
+    if k is not None:
+        positive(k,"K")
+        steps.append("Sens direct favorisé." if q<k else "Sens inverse favorisé." if q>k else "Équilibre thermodynamique (Q = K).")
+    return result(q,steps)
+
+def nernst(e0,n,q):
+    real(e0,"E°");positive(q,"Q")
+    if getattr(n,"is_Integer",False) is not True or n<=0: raise ValueError("Nombre d'électrons entier positif.")
+    return result(s.N(e0-s.Rational("8.31446261815324")*s.Rational("298.15")/(n*s.Integer(96485))*s.log(q),12),
+        ["E = E° − RT/(nF) ln Q, demi-équation de réduction, 25 °C.","Q construit à partir des activités de la demi-réaction ; électrons exclus."],"V")
+
+def ordre1(c0,k,t):
+    nonnegative(c0,"C₀");positive(k,"constante");nonnegative(t,"temps")
+    return result(c0*s.exp(-k*t),["Cinétique d'ordre 1 : C(t) = C₀ exp(−kt).",f"Demi-vie = {s.log(2)/k} ; unité de temps compatible avec k."],"mol/L")
+
+
 FUNCTIONS={
+    "element":element,"composition":composition,"avancement_chimie":avancement_chimie,
+    "concentration":concentration,"beer_lambert":beer_lambert,"conductivite":conductivite,
+    "ph_acide":ph_acide,"ph_base":ph_base,"tampon":tampon,"titrage":titrage,
+    "quotient":quotient,"nernst":nernst,"ordre1":ordre1,
     "convertir":convertir,"dimension":dimension,"newton":newton,"mrua":mrua,"pesanteur":pesanteur,
     "ressort":ressort,"pendule":pendule,"orbite":orbite,"resistances":resistances,"joule":joule,
     "rc":rc,"rlc":rlc,"snell":snell,"lentille":lentille,"photon":photon,"chaleur":chaleur,
@@ -589,7 +744,30 @@ def selftest():
         assert actual==expected,(expression,actual,expected)
     for invalid in ['convertir(1,"kg","m")','convertir(-1,"K","degC")',"lorentz(c)","pendule(0,9.81)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
-    return len(cases)+6+len(more)+10+len(physics)+4
+    chemistry = {
+        'equilibre("Fe[2+]=Fe[3+]+e[-]")':"Fe[2+] → Fe[3+] + e[-]",
+        'equilibre("MnO4[-]+H[+]+e[-]=Mn[2+]+H2O")':"MnO4[-] + 8 H[+] + 5 e[-] → Mn[2+] + 4 H2O",
+        'equilibre("Ag[+]+Cl[-]=AgCl")':"Ag[+] + Cl[-] → AgCl",
+        'concentration(1,2)':"1/2","beer_lambert(100,1,0.01)":"1",
+        "conductivite([1,2],[3,4])":"11","tampon(4,1,1)":"4",
+        "quotient([-1,1],[2,4])":"2","ordre1(1,1,0)":"1"
+    }
+    for expression,expected in chemistry.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected,(expression,actual,expected)
+    assert len(ELEMENTS)==118 and len(set(ELEMENTS))==118
+    assert species("CuSO4·5H2O")==({"Cu":1,"S":1,"O":9,"H":10},0)
+    assert abs(float(calculate('masse("CuSO4·5H2O")')["text"])-249.677)<0.02
+    assert len(calculate('composition("H2O")')["table"]["rows"])==2
+    assert calculate('avancement_chimie("H2+O2=H2O",[4,1,0])')["table"]["rows"][2][-1]=="2"
+    assert abs(float(calculate("ph_acide(1e-3)")["text"])-3)<1e-6
+    assert abs(float(calculate("ph_base(1e-3)")["text"])-11)<1e-6
+    assert abs(float(calculate("titrage(0.1,20,0.1,20)")["text"])-7)<1e-7
+    assert float(calculate("titrage(0.1,20,0.1,20,4.76)")["text"])>7
+    assert abs(float(calculate("nernst(1,1,1)")["text"])-1)<1e-9
+    for invalid in ['equilibre("Fe[2+]=Fe[3+]")','masse("Xx")','titrage(0.1,20,0,20)']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
