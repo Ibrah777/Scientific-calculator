@@ -251,7 +251,78 @@ def logistique(n0,k,r,t):
     if n0>k: raise ValueError("Dans ce modèle, N₀ ≤ K.")
     return result(k/(1+(k/n0-1)*s.exp(-r*t)), ["N(t) = K/[1+(K/N₀−1)e^(−rt)]."])
 
+def graph_bounds(a,b):
+    lo,hi=float(a),float(b)
+    if not -1e8<=lo<hi<=1e8: raise ValueError("Intervalle invalide.")
+    return lo,hi
+
+def real_sample(expr, values):
+    try:
+        v=float(expr.subs(values, simultaneous=True).evalf())
+        return v if -1e12<v<1e12 else None
+    except (ValueError,TypeError,OverflowError,ZeroDivisionError):
+        return None
+
+def sample_curve(expr,var,lo,hi,count=401):
+    if not isinstance(var,s.Symbol) or not isinstance(expr,s.Expr) or expr.free_symbols-{var}:
+        raise ValueError("Une expression avec une seule variable libre est attendue.")
+    return [[x,real_sample(expr,{var:x})] for i in range(count) for x in [lo+(hi-lo)*i/(count-1)]]
+
+def curves(expressions,var,a,b):
+    if not isinstance(expressions,list) or not 1<=len(expressions)<=5:
+        raise ValueError("Liste de 1 à 5 fonctions.")
+    lo,hi=graph_bounds(a,b)
+    out=result(s.Tuple(*expressions),["Tracé numérique de 401 points par courbe. Zoom sur les points calculés, sans rééchantillonnage."])
+    out["curves"]=[{"label":str(f),"points":sample_curve(f,var,lo,hi)} for f in expressions]
+    return out
+
+def intersection(f,g,var,a,b):
+    out=curves([f,g],var,a,b)
+    roots=s.solveset(f-g,var,domain=s.Interval(a,b))
+    out["markers"]=[]
+    if isinstance(roots,s.FiniteSet) and len(roots)<=100:
+        for root in roots:
+            y=real_sample(f,{var:root})
+            if y is not None: out["markers"].append([float(root),y])
+    out.update(result(roots,["Résoudre f(x) − g(x) = 0 sur l’intervalle.", "Les marqueurs correspondent aux solutions réelles finies calculées. Si SymPy renvoie un ensemble implicite, le calcul reste non résolu."]))
+    return out
+
+def tangente(f,var,x0,a,b):
+    if not isinstance(var,s.Symbol): raise ValueError("Variable attendue.")
+    y0=f.subs(var,x0); slope=s.diff(f,var).subs(var,x0)
+    if y0.is_real is not True or slope.is_real is not True or y0.is_finite is not True or slope.is_finite is not True: raise ValueError("Tangente réelle finie non définie.")
+    line=s.simplify(y0+slope*(var-x0))
+    out=curves([f,line],var,a,b)
+    out.update(result(line,[f"f({x0}) = {y0}.",f"f′({x0}) = {slope}.","Tangente : y = f(a) + f′(a)(x−a)."]))
+    out["markers"]=[[float(x0),float(y0)]]
+    return out
+
+def surface(f,x,y,a,b,c,d):
+    if not isinstance(x,s.Symbol) or not isinstance(y,s.Symbol) or x==y or not isinstance(f,s.Expr) or f.free_symbols-{x,y}:
+        raise ValueError("Expression à deux variables distinctes.")
+    xmin,xmax=graph_bounds(a,b); ymin,ymax=graph_bounds(c,d)
+    n=21
+    xs=[xmin+(xmax-xmin)*i/(n-1) for i in range(n)]
+    ys=[ymin+(ymax-ymin)*i/(n-1) for i in range(n)]
+    mesh=[[real_sample(f,{x:u,y:v}) for u in xs] for v in ys]
+    out=result(f,["Surface z = f(x,y), grille de 21 × 21 points. Les trois axes sont normalisés séparément pour l’affichage."])
+    out["surface"]={"x":xs,"y":ys,"z":mesh}
+    return out
+
+def lancer(v,angle):
+    positive(v,"vitesse")
+    if angle.is_real is not True or not 0<angle<90: raise ValueError("Angle en degrés entre 0 et 90.")
+    speed=float(v); theta=angle*s.pi/180; vx=speed*float(s.cos(theta)); vy=speed*float(s.sin(theta)); g=9.80665
+    duration=2*vy/g
+    if not 0<duration<=1e6: raise ValueError("Durée hors limites.")
+    points=[[vx*t,max(0,vy*t-g*t*t/2)] for i in range(401) for t in [duration*i/400]]
+    out=result(s.Float(vx*duration,8),[f"Durée réelle : {duration:.4g} s.", "Trajectoire idéale dans le vide, sol horizontal. Animation normalisée à 4 secondes."],"m")
+    out["curves"]=[{"label":"Trajectoire (m)","points":points}]
+    out["animation"]=True
+    return out
+
 FUNCTIONS={
+    "curves":curves,"intersection":intersection,"tangente":tangente,"surface":surface,"lancer":lancer,
     "suite_arith":suite_arith,"suite_geo":suite_geo,"stats":stats,"taylor":taylor,
     "gaz":gaz,"projectile":projectile,"radioactif":radioactif,"n_masse":n_masse,
     "avancement":avancement,"adn":adn,"logistique":logistique,
@@ -339,7 +410,12 @@ def selftest():
     assert "moyenne = 2" in calculate("stats([1,2,3])")["text"]
     assert float(calculate("gaz(1,300,1)")["text"])>2494
     assert abs(float(calculate("projectile(10,45)")["text"])-10.19716)<0.001
-    return len(cases)+6+len(more)+5
+    assert len(calculate("curves([x,x^2],x,-2,2)")["curves"])==2
+    assert sorted(calculate("intersection(x^2,1,x,-2,2)")["markers"])==[[-1.0,1.0],[1.0,1.0]]
+    assert calculate("tangente(x^2,x,1,-2,2)")["text"]=="2*x - 1"
+    assert len(calculate("surface(x*y,x,y,-1,1,-1,1)")["surface"]["z"])==21
+    assert calculate("lancer(10,45)")["animation"] is True
+    return len(cases)+6+len(more)+10
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
