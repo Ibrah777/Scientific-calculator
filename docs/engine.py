@@ -150,11 +150,25 @@ def solve(expr,var):
 def integrate(*args):
     return s.integrate(args[0],args[1] if len(args)==2 else tuple(args[1:]))
 
+def bounded_range(a,b):
+    if a.is_Integer and b.is_Integer and abs(b-a)>10000: raise ValueError("Intervalle entier trop grand (10 000 termes maximum).")
+
 def summation(f,k,a,b):
+    bounded_range(a,b)
     return s.summation(f,(k,a,b))
 
 def product(f,k,a,b):
+    bounded_range(a,b)
     return s.product(f,(k,a,b))
+
+def bounded_factorial(n):
+    if n.is_number and (n.is_Integer is not True or not 0<=n<=10000):
+        raise ValueError("Factorielle numérique : entier de 0 à 10 000.")
+    return s.factorial(n)
+
+def bounded_approx(expr,digits=s.Integer(15)):
+    if digits.is_Integer is not True or not 1<=digits<=1000: raise ValueError("Précision entière de 1 à 1000 chiffres.")
+    return s.N(expr,int(digits))
 
 def plot(expr,var,a,b):
     if not isinstance(var,s.Symbol) or expr.free_symbols-{var}: raise ValueError("Une seule variable libre.")
@@ -960,10 +974,10 @@ FUNCTIONS={
     "gaz":gaz,"projectile":projectile,"radioactif":radioactif,"n_masse":n_masse,
     "avancement":avancement,"adn":adn,"logistique":logistique,
     "sin":s.sin,"cos":s.cos,"tan":s.tan,"asin":s.asin,"acos":s.acos,"atan":s.atan,
-    "sqrt":s.sqrt,"exp":s.exp,"ln":s.log,"log":s.log,"abs":s.Abs,"factorial":s.factorial,
+    "sqrt":s.sqrt,"exp":s.exp,"ln":s.log,"log":s.log,"abs":s.Abs,"factorial":bounded_factorial,
     "derivative":s.diff,"diff":s.diff,"integrate":integrate,"limit":s.limit,"sum":summation,
     "product":product,"factor":s.factor,"expand":s.expand,"simplify":s.simplify,
-    "solve":solve,"Eq":s.Eq,"approx":s.N,"matrix":s.Matrix,"det":lambda a:a.det(),
+    "solve":solve,"Eq":s.Eq,"approx":bounded_approx,"matrix":s.Matrix,"det":lambda a:a.det(),
     "inverse":lambda a:a.inv(),"trinome":trinome,"binomiale":binomiale,"eqdiff":eqdiff,
     "ohm":ohm,"cinetique":cinetique,"onde":onde,"gravitation":gravitation,
     "dilution":dilution,"ph":ph,"masse":masse,"equilibre":equilibre,"incertitude":incertitude,
@@ -1300,8 +1314,10 @@ def selftest():
         assert "error" in json.loads(calculate_json(invalid)),invalid
     assert calculate('convertir(1,"m^2","cm^2")')["text"]=="10000"
     assert calculate('masse("H2O")')["unit"]=="g/mol"
+    for invalid in ["factorial(1000000000)","approx(pi,1000000000)","product(k,k,1,1000000000)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
