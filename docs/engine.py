@@ -2562,7 +2562,7 @@ TEXT_ARGS={
 def numeric_tree(value):
     return isinstance(value,(s.Basic,s.MatrixBase)) or (isinstance(value,(list,tuple)) and all(numeric_tree(v) for v in value))
 
-def parse(text):
+def parse(text,bindings=None):
     # Ne pas transformer le contenu des chaînes (unités, séquences, formules).
     parts=re.split(r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""",text.strip())
     text="".join(p if i%2 else p.replace("×","*").replace("÷","/").replace("−","-").replace("^","**").replace("π","pi") for i,p in enumerate(parts))
@@ -2580,6 +2580,7 @@ def parse(text):
             if isinstance(node.value,str): return node.value
         if isinstance(node,ast.Name):
             if node.id in CONSTANTS: return CONSTANTS[node.id]
+            if bindings is not None and node.id in bindings: return bindings[node.id]
             if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]{0,20}",node.id): return s.Symbol(node.id)
         if isinstance(node,ast.UnaryOp) and type(node.op) in (ast.UAdd,ast.USub):
             value=visit(node.operand)
@@ -2736,6 +2737,38 @@ def calculate_json(text,mode="auto"):
         return json.dumps(dispatch(text,mode),ensure_ascii=False,allow_nan=False)
     except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError,RecursionError,IndexError,KeyError,s.SympifyError,s.PolynomialError,s.polys.polyerrors.BasePolynomialError) as error:
         return json.dumps({"error":str(error)},ensure_ascii=False)
+
+
+def notebook_cell(text,bindings):
+    """Notebook: trusted internal bindings, restricted parser, no Python execution."""
+    if not isinstance(text,str) or not text.strip() or len(text)>500:raise ValueError("Cellule de 1 à 500 caractères.")
+    assignment=re.fullmatch(r"\s*([A-Za-z][A-Za-z0-9]{0,20})\s*:=\s*(.+)",text,re.S)
+    if assignment:
+        name,expression=assignment.groups()
+        if name in CONSTANTS or name in FUNCTIONS:raise ValueError("Nom réservé : "+name+".")
+        if name not in bindings and len(bindings)>=40:raise ValueError("40 variables maximum.")
+        value=parse(expression,bindings)
+        if not isinstance(value,s.Expr) or value.free_symbols or value.is_finite is not True:
+            raise ValueError("Affectation : nombre scalaire fini sans variable libre attendu.")
+        out=result(value,[name+" := "+str(value),"Variable disponible pour les cellules suivantes."])
+        bindings[name]=value
+        return out
+    # Une commande symbolique peut utiliser les variables du notebook.
+    # Les questions en français restent indépendantes de ces variables.
+    if re.match(r"^\s*(?:calcule|calculer|trouve|détermine|déterminer|quelle?|une?|convertis|résous|trace|analyse|équilibre|traduis|transcris|factorise|développe|simplifie)\s",text,re.I):
+        return dispatch(text)
+    value=parse(text,bindings)
+    if isinstance(value,dict) and "text" in value and "steps" in value:return value
+    if not numeric_tree(value):raise ValueError("Résultat non numérique.")
+    return result(value)
+
+def notebook_json(text,bindings):
+    try:
+        out=notebook_cell(text,bindings)
+        return json.dumps(out,ensure_ascii=False,allow_nan=False)
+    except (ValueError,TypeError,ZeroDivisionError,SyntaxError,NotImplementedError,OverflowError,AttributeError,RecursionError,IndexError,KeyError,s.SympifyError,s.PolynomialError,s.polys.polyerrors.BasePolynomialError) as error:
+        return json.dumps({"error":str(error)},ensure_ascii=False)
+
 
 def smoke_test():
     assert calculate("1/3+1/6")["text"]=="1/2"
@@ -3081,8 +3114,19 @@ def selftest():
     assert dispatch("Quel est le poids d'un objet de 10 kg sur Mars ?")["text"]=="37"
     assert dispatch("Quelle est la gravité sur Mars ?")["text"]=="37/10"
     assert "error" in json.loads(calculate_json("Une voiture parcourt 150 kg en 2 h. Quelle est sa vitesse moyenne ?"))
+    bindings={}
+    assert notebook_cell("a := 1/3",bindings)["text"]=="1/3"
+    assert notebook_cell("a*3",bindings)["text"]=="1"
+    assert notebook_cell("a := a+1",bindings)["text"]=="4/3"
+    assert notebook_cell("a",{})["text"]=="a"
+    assert "error" in json.loads(notebook_json("pi := 1",bindings))
+    assert "error" in json.loads(notebook_json("b := x+1",bindings))
+    assert "error" in json.loads(notebook_json("a := 1/0",bindings))
+    assert bindings["a"]==s.Rational(4,3)
+    assert "error" in json.loads(notebook_json("__import__('os')",bindings))
+    assert notebook_cell("derivative(a*x^2,x)",bindings)["text"]=="8*x/3"
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+13
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+13+10
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
