@@ -372,6 +372,252 @@ const KnowledgeData={
     "H": "1.0080",
     "C": "12.011",
     "Fe": "55.845"
-  }
+  },
+  "formulas": [
+    [
+      "Mathématiques",
+      "Discriminant",
+      "Δ = b² − 4ac",
+      "a ≠ 0, équation du second degré",
+      "trinome(1,-5,6)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Dérivée d’un produit",
+      "(uv)′ = u′v + uv′",
+      "Fonctions dérivables",
+      "deriver_detail(x*sin(x),x)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Théorème fondamental de l’analyse",
+      "∫ₐᵇ f(x) dx = F(b) − F(a)",
+      "f continue et F primitive",
+      "integrate(x^2,x,0,3)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Série géométrique",
+      "Σ qⁿ = 1/(1−q)",
+      "n ≥ 0, |q| < 1",
+      "serie_infinie(1/2^k,k,0)",
+      "math"
+    ],
+    [
+      "Mathématiques",
+      "Produit scalaire",
+      "u·v = Σ uᵢvᵢ",
+      "Coordonnées orthonormées",
+      "produit_scalaire([1,2],[3,4])",
+      "math"
+    ],
+    [
+      "Physique",
+      "Deuxième loi de Newton",
+      "Σ F = ma",
+      "Masse constante, référentiel inertiel",
+      "newton(2,3)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Énergie cinétique",
+      "Ec = mv²/2",
+      "Régime non relativiste",
+      "cinetique(2,3)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Gravitation universelle",
+      "F = Gm₁m₂/r²",
+      "Masses ponctuelles ou symétrie sphérique",
+      "gravitation(2,3,1)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Poussée d’Archimède",
+      "F = ρVg",
+      "Fluide au repos, volume déplacé",
+      "archimede(1000,0.01)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Nombre de Reynolds",
+      "Re = ρvL/μ",
+      "Longueur caractéristique et viscosité dynamique",
+      "reynolds(1000,1,0.01,0.001)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Loi de Hooke",
+      "E = kx²/2",
+      "Ressort idéal, énergie potentielle",
+      "ressort(100,0.2)",
+      "physics"
+    ],
+    [
+      "Physique",
+      "Pendule simple",
+      "T = 2π√(L/g)",
+      "Petites oscillations, frottements négligés",
+      "pendule(1,9.81)",
+      "physics"
+    ],
+    [
+      "Chimie",
+      "Quantité de matière",
+      "n = m/M",
+      "Masse et masse molaire cohérentes",
+      "n_masse(18,18)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Concentration molaire",
+      "C = n/V",
+      "Volume en litres",
+      "concentration(0.1,0.5)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Dilution",
+      "C₁V₁ = C₂V₂",
+      "Conservation de la quantité de soluté",
+      "dilution(0.2,10,100)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Gaz parfait",
+      "pV = nRT",
+      "T en kelvins, volume en m³",
+      "gaz(1,300,1)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Énergie libre de Gibbs",
+      "ΔG = ΔH − TΔS",
+      "ΔH en J/mol, ΔS en J/(mol·K)",
+      "gibbs(10000,20,300)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Constante d’équilibre",
+      "ΔG° = −RT ln K",
+      "Activités relatives aux états standard",
+      "constante_equilibre(-5000,298.15)",
+      "chemistry"
+    ],
+    [
+      "Chimie",
+      "Loi d’Arrhenius",
+      "k = A exp(−Ea/RT)",
+      "Ea en J/mol, T en kelvins",
+      "arrhenius(1e6,50000,298.15)",
+      "chemistry"
+    ],
+    [
+      "SVT",
+      "Hardy-Weinberg",
+      "p² + 2pq + q² = 1",
+      "Population idéale, deux allèles, p+q=1",
+      "hardy(0.7)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Michaelis-Menten",
+      "v = Vmax[S]/(Km+[S])",
+      "Vitesse initiale, modèle simple",
+      "enzyme(10,2,2)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Croissance exponentielle",
+      "N(t) = N₀ exp(rt)",
+      "Ressources non limitantes",
+      "croissance(100,0.2,5)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Croissance logistique",
+      "N(t) = K/(1+(K/N₀−1)exp(−rt))",
+      "Capacité limite et taux constants",
+      "logistique(10,100,1,4)",
+      "biology"
+    ],
+    [
+      "SVT",
+      "Datation radioactive",
+      "t = −t½ ln(f)/ln 2",
+      "Système fermé, fraction restante f",
+      "datation(1/4,5730)",
+      "chemistry"
+    ]
+  ],
+  "molecules": [
+    [
+      "Eau",
+      "H2O",
+      "O"
+    ],
+    [
+      "Éthanol",
+      "C2H6O",
+      "CCO"
+    ],
+    [
+      "Méthanol",
+      "CH4O",
+      "CO"
+    ],
+    [
+      "Acétone",
+      "C3H6O",
+      "CC(=O)C"
+    ],
+    [
+      "Acide éthanoïque",
+      "C2H4O2",
+      "CC(=O)O"
+    ],
+    [
+      "Éthanoate d’éthyle",
+      "C4H8O2",
+      "CC(=O)OCC"
+    ],
+    [
+      "Cyclohexane",
+      "C6H12",
+      "C1CCCCC1"
+    ],
+    [
+      "Éthène",
+      "C2H4",
+      "C=C"
+    ],
+    [
+      "Éthyne",
+      "C2H2",
+      "C#C"
+    ],
+    [
+      "Ammoniac",
+      "H3N",
+      "N"
+    ]
+  ]
 };
 if(typeof module!=="undefined")module.exports=KnowledgeData;
