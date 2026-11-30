@@ -16,6 +16,10 @@ subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
 subjects.svt.description="Génétique mendélienne et des populations, ADN/ARN, enzymologie, évolution, écologie, géologie et physiologie. Modèles pédagogiques avec hypothèses explicites.";
 subjects.svt.examples.push('croisement("Aa","Aa")','croisement("AaBb","AaBb")','transcription("ATGC")','transcription("GCAT","matrice")','traduction("AUGGCUUAA")','mutations("ACGT","AGGT")',"alleles(25,50,25)","selection(0.5,1,0.9,0.7,30)","enzyme(10,2,2)","shannon([10,20,30])","simpson([5,5])","densite_population(100,20)","capture_recapture(9,9,4)","datation(1/4,5730)","tectonique(100,1000000)","gradient_geothermique(10,70,2)","profondeur_echo(1500,2)","debit_cardiaque(70,70)","ventilation(12,500)","potentiel_nernst(1,140,5)");
 subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
+subjects.maths.examples.push("resoudre(2*x+3,7,x)","resoudre(x^2-5*x+6,0,x)","deriver_detail(sin(x)*x,x)","primitive_detail(3*x^2,x)","systeme_detail([[2,1],[1,-1]],[5,1])","verifier(x^2-4,2,x)","verifier(expand((x+1)^2),x^2+2*x+1)");
+subjects.physique.examples.push('formule("ohm","I",[12,6])','formule("newton","m",[10,2])','formule("cinetique","v",[100,2])','formule("onde","lam",[343,440])');
+subjects.chimie.examples.push('formule("concentration","C",[1,2])','formule("dilution","V1",[0.1,0.01,1])');
+subjects.svt.examples.push('formule("debit_cardiaque","Q",[70,70])');
 let worker,busy=false,ready=false,serial=0,pending=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
@@ -88,6 +92,23 @@ function mathNode(markup){
 }
 function display(result,expression){
   if(result.error){showError(result.error);return}
+  if($("learningMode").checked){
+    Graph.clear();
+    $("result").replaceChildren(make("p","Solution masquée. Essaie de résoudre le problème avant de consulter la correction."));
+    $("steps").replaceChildren();
+    const hints=result.hints||["Identifier les données, la grandeur recherchée et les unités ou règles de calcul.","Écrire la relation adaptée, effectuer le calcul et contrôler la cohérence du résultat."];
+    const list=make("ol","");$("steps").append(make("h3","Indices progressifs"),list);
+    const hintButton=make("button","Indice suivant"),reveal=make("button","Afficher la correction");
+    hintButton.type=reveal.type="button";hintButton.className="secondary";
+    let next=0;hintButton.disabled=hints.length===0;
+    hintButton.onclick=()=>{if(next<hints.length)list.append(make("li",hints[next++]));hintButton.disabled=next>=hints.length};
+    reveal.onclick=()=>renderSolution(result,expression);
+    const controls=make("div","");controls.className="actions";controls.append(hintButton,reveal);$("steps").append(controls);
+    return;
+  }
+  renderSolution(result,expression);
+}
+function renderSolution(result,expression){
   const math=mathNode(result.mathml);
   if(math && math.textContent.trim()){
     const area=make("div","");area.className="math-result";area.append(math);
@@ -97,6 +118,14 @@ function display(result,expression){
   }else $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
   $("steps").replaceChildren();
   if(result.steps?.length){const list=make("ol","");for(const step of result.steps)list.append(make("li",step));$("steps").append(make("h3","Méthode"),list)}
+  if(result.checks?.length){
+    const checks=make("ul","");for(const check of result.checks)checks.append(make("li",check));$("steps").append(make("h3","Contrôle du résultat"),checks);
+  }
+  const exportButton=make("button","Exporter la correction (.txt)");exportButton.type="button";exportButton.className="secondary";
+  exportButton.onclick=()=>{
+    const report=["Exercice : "+expression,...(result.steps||[]).map((step,i)=>(i+1)+". "+step),"Résultat : "+result.text+(result.unit?" "+result.unit:""),...(result.checks||[]).map(check=>"Contrôle : "+check)].join("\n\n");
+    const url=URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="correction.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };$("steps").append(exportButton);
   for(const [label,tableData] of [["",result.table],["Échiquier de croisement",result.punnett]]){
     if(!tableData || !Array.isArray(tableData.headers) || !Array.isArray(tableData.rows))continue;
     if(label)$("result").append(make("h3",label));
