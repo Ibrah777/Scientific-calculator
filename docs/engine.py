@@ -627,7 +627,158 @@ def ordre1(c0,k,t):
     return result(c0*s.exp(-k*t),["Cinétique d'ordre 1 : C(t) = C₀ exp(−kt).",f"Demi-vie = {s.log(2)/k} ; unité de temps compatible avec k."],"mol/L")
 
 
+
+# SVT : modèles pédagogiques, génétique et sciences de la Terre.
+def cross_genotype(a,b):
+    if not isinstance(a,str) or not isinstance(b,str) or len(a)!=len(b) or len(a) not in (2,4,6):
+        raise ValueError("Génotypes de 1 à 3 loci : Aa, AaBb ou AaBbCc.")
+    import itertools
+    from collections import Counter
+    loci=[]
+    for i in range(0,len(a),2):
+        x,y=a[i:i+2],b[i:i+2]
+        if not re.fullmatch(r"[A-Za-z]{2}",x) or not re.fullmatch(r"[A-Za-z]{2}",y) or len(set((x+y).upper()))!=1 or x[0].upper() in loci:
+            raise ValueError("Les deux parents doivent avoir les mêmes loci distincts, dans le même ordre.")
+        loci.append(x[0].upper())
+    gametes=lambda g:list(itertools.product(*(g[i:i+2] for i in range(0,len(g),2))))
+    ga,gb=gametes(a),gametes(b)
+    def offspring(x,y):
+        return "".join("".join(sorted((u,v))) for u,v in zip(x,y))
+    counts=Counter(offspring(x,y) for x in ga for y in gb)
+    total=len(ga)*len(gb)
+    out=result(f"{len(counts)} génotypes possibles",["Ségrégation mendélienne, fécondation aléatoire et assortiment indépendant des loci.", "Aucune liaison génétique ni sélection dans ce modèle."])
+    out["table"]={"headers":["Génotype","Probabilité","Pourcentage"],"rows":[[g,str(s.Rational(n,total)),str(s.Rational(100*n,total))+" %"] for g,n in sorted(counts.items())]}
+    out["punnett"]={"headers":["Gamètes"]+["".join(y) for y in gb],"rows":[["".join(x)]+[offspring(x,y) for y in gb] for x in ga]}
+    return out
+
+CODONS=dict(zip((a+b+c for a in "UCAG" for b in "UCAG" for c in "UCAG"),
+    "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"))
+
+def sequence_clean(sequence,alphabet):
+    if not isinstance(sequence,str): raise ValueError("Séquence entre guillemets.")
+    seq="".join(sequence.upper().split())
+    if not seq or len(seq)>400 or set(seq)-set(alphabet): raise ValueError("Séquence de 1 à 400 caractères parmi "+alphabet+".")
+    return seq
+
+def transcription(sequence,mode="codant"):
+    seq=sequence_clean(sequence,"ACGT")
+    if mode=="codant": rna=seq.replace("T","U")
+    elif mode=="matrice": rna=seq.translate(str.maketrans("ACGT","UGCA"))[::-1]
+    else: raise ValueError('Mode "codant" ou "matrice".')
+    return result(rna,["ADN fourni de 5′ vers 3′ ; ARN résultat de 5′ vers 3′.","Pour le brin matrice, utiliser le complément inverse."])
+
+def traduction(sequence,frame=0):
+    seq=sequence_clean(sequence,"ACGTU")
+    if "T" in seq and "U" in seq: raise ValueError("Ne pas mélanger ADN et ARN.")
+    seq=seq.replace("T","U")
+    if frame not in (0,1,2): raise ValueError("Cadre 0, 1 ou 2.")
+    frame=int(frame)
+    codons=[seq[i:i+3] for i in range(frame,len(seq)-2,3)]
+    amino=[CODONS[c] for c in codons]
+    out=result("".join(amino),["Code génétique standard, traduction de tous les codons complets dans le cadre indiqué.", "* = codon stop ; pas de recherche automatique du début ou de la fin d'un gène."])
+    out["table"]={"headers":["Codon","Acide aminé (1 lettre)"],"rows":[[c,a] for c,a in zip(codons,amino)]}
+    return out
+
+def mutations(a,b):
+    a=sequence_clean(a,"ACGT");b=sequence_clean(b,"ACGT")
+    if len(a)!=len(b): raise ValueError("Séquences alignées de même longueur ; substitutions uniquement.")
+    changes=[[str(i+1),x,y,"transition" if {x,y} in ({"A","G"},{"C","T"}) else "transversion"] for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+    out=result(len(changes),[f"Identité : {100*(len(a)-len(changes))/len(a):.2f} %.", "Comparaison position par position, pas d’alignement automatique."])
+    out["table"]={"headers":["Position","Référence","Variante","Type"],"rows":changes}
+    return out
+
+def alleles(aa,ab,bb):
+    for n in (aa,ab,bb):
+        if getattr(n,"is_Integer",False) is not True or n<0: raise ValueError("Effectifs entiers positifs ou nuls.")
+    n=aa+ab+bb
+    positive(n,"effectif")
+    p=(2*aa+ab)/(2*n);q=1-p
+    out=result(p,["Fréquence de A = (2NAA + NAa)/(2N).",f"Fréquence de a = {q}."])
+    out["table"]={"headers":["Génotype","Observé","Attendu Hardy-Weinberg"],"rows":[["AA",str(aa),str(n*p*p)],["Aa",str(ab),str(2*n*p*q)],["aa",str(bb),str(n*q*q)]]}
+    return out
+
+def selection(p,waa,wab,wbb,n):
+    probability(p)
+    for w in (waa,wab,wbb): nonnegative(w,"valeur sélective")
+    if getattr(n,"is_Integer",False) is not True or not 0<=n<=200: raise ValueError("De 0 à 200 générations entières.")
+    p=float(p);a,b,c=map(float,(waa,wab,wbb))
+    if not all(0<=w<=1 for w in (a,b,c)): raise ValueError("Valeurs sélectives relatives de 0 à 1.")
+    points=[[0,p]]
+    for i in range(1,int(n)+1):
+        q=1-p;mean=p*p*a+2*p*q*b+q*q*c
+        if mean<=0: raise ValueError("Population sans descendants dans ce modèle.")
+        p=(p*p*a+p*q*b)/mean
+        points.append([i,p])
+    out=result(s.Float(p,10),["Population diploïde à accouplement aléatoire, sélection de viabilité seule.", "p′ = (p²wAA + pqwAa)/w moyen."])
+    if n>0: out["curves"]=[{"label":"Fréquence de A","points":points}]
+    return out
+
+def enzyme(vmax,km,substrat):
+    positive(vmax,"Vmax");positive(km,"Km");nonnegative(substrat,"substrat")
+    v=vmax*substrat/(km+substrat)
+    top=float(max(5*km,substrat))
+    if not 0<top<=1e12: raise ValueError("Intervalle de concentration hors limites.")
+    m,k=float(vmax),float(km)
+    out=result(v,["Michaelis-Menten : v = Vmax[S]/(Km+[S]).", "Modèle simple à un substrat, vitesse initiale ; Km et [S] dans la même unité."])
+    out["curves"]=[{"label":"Vitesse initiale","points":[[x,m*x/(k+x)] for i in range(201) for x in [top*i/200]]}]
+    out["markers"]=[[float(substrat),float(v)]]
+    return out
+
+def shannon(counts):
+    if not isinstance(counts,list) or not 1<=len(counts)<=100: raise ValueError("Liste de 1 à 100 effectifs.")
+    for x in counts: nonnegative(x,"effectif")
+    total=positive(sum(counts),"effectif total")
+    p=[x/total for x in counts if x>0]
+    h=-sum(x*s.log(x) for x in p)
+    return result(s.N(h,10),["Indice de Shannon H′ = −Σpᵢ ln(pᵢ), logarithme naturel.",f"Richesse observée : {len(p)} ; effectif total : {total}."])
+
+def simpson(counts):
+    if not isinstance(counts,list) or not 1<=len(counts)<=100: raise ValueError("Liste de 1 à 100 effectifs.")
+    for x in counts: nonnegative(x,"effectif")
+    total=positive(sum(counts),"effectif total")
+    return result(1-sum((x/total)**2 for x in counts),["Indice de diversité de Gini-Simpson : 1−Σpᵢ²."])
+
+def densite_population(n,surface):
+    return result(nonnegative(n,"effectif")/positive(surface,"surface"),["Densité = effectif / surface.","Surface en km²."],"ind/km²")
+
+def capture_recapture(m,c,r):
+    for n in (m,c,r):
+        if getattr(n,"is_Integer",False) is not True or n<=0: raise ValueError("Effectifs entiers strictement positifs.")
+    if r>min(m,c): raise ValueError("Recaptures supérieures aux effectifs possibles.")
+    return result((m+1)*(c+1)/(r+1)-1,["Estimateur de Chapman : ((M+1)(C+1)/(R+1))−1.", "Population fermée, marques conservées, captures de probabilités comparables."])
+
+def datation(fraction,demi):
+    positive(fraction,"fraction restante");positive(demi,"demi-vie")
+    if fraction>1: raise ValueError("Fraction restante au maximum 1.")
+    return result(s.simplify(-demi*s.log(fraction)/s.log(2)),["t = −t½ ln(N/N₀)/ln(2).","Âge dans l’unité de la demi-vie ; système fermé et quantité initiale connue."])
+
+def tectonique(distance,temps):
+    return result(100000*nonnegative(distance,"distance")/positive(temps,"temps"),["Distance en km, durée en années, conversion en cm/an."],"cm/an")
+
+def gradient_geothermique(t0,t1,z):
+    return result((real(t1,"T₁")-real(t0,"T₀"))/positive(z,"profondeur"),["Gradient moyen ΔT/Δz ; profondeur en km, température en °C."],"°C/km")
+
+def profondeur_echo(v,t):
+    return result(positive(v,"vitesse")*nonnegative(t,"aller-retour")/2,["Distance = vt/2 ; temps aller-retour, vitesse constante."],"m")
+
+def debit_cardiaque(fc,ves):
+    return result(nonnegative(fc,"fréquence")*nonnegative(ves,"volume d'éjection")/1000,["Débit = fréquence cardiaque × volume d’éjection systolique.","Fréquence en battements/min, volume en mL ; exercice de physiologie, pas d’interprétation médicale."],"L/min")
+
+def ventilation(fr,volume):
+    return result(nonnegative(fr,"fréquence respiratoire")*nonnegative(volume,"volume courant")/1000,["Ventilation minute = fréquence × volume courant.","Fréquence en cycles/min, volume en mL ; ventilation totale et non alvéolaire."],"L/min")
+
+def potentiel_nernst(z,inside,outside,temp=310):
+    if getattr(z,"is_Integer",False) is not True or z==0: raise ValueError("Valence entière non nulle.")
+    positive(inside,"concentration interne");positive(outside,"concentration externe");positive(temp,"température K")
+    return result(s.N(1000*s.Rational("8.31446261815324")*temp/(z*s.Integer(96485))*s.log(outside/inside),8),["Potentiel d’équilibre E = RT/(zF) ln(Cext/Cint).","Concentrations dans la même unité, température en K, approximation idéale ; pas un potentiel membranaire complet."],"mV")
+
+
 FUNCTIONS={
+    "croisement":cross_genotype,"transcription":transcription,"traduction":traduction,"mutations":mutations,
+    "alleles":alleles,"selection":selection,"enzyme":enzyme,"shannon":shannon,"simpson":simpson,
+    "densite_population":densite_population,"capture_recapture":capture_recapture,"datation":datation,
+    "tectonique":tectonique,"gradient_geothermique":gradient_geothermique,"profondeur_echo":profondeur_echo,
+    "debit_cardiaque":debit_cardiaque,"ventilation":ventilation,"potentiel_nernst":potentiel_nernst,
     "element":element,"composition":composition,"avancement_chimie":avancement_chimie,
     "concentration":concentration,"beer_lambert":beer_lambert,"conductivite":conductivite,
     "ph_acide":ph_acide,"ph_base":ph_base,"tampon":tampon,"titrage":titrage,
@@ -767,7 +918,29 @@ def selftest():
     assert abs(float(calculate("nernst(1,1,1)")["text"])-1)<1e-9
     for invalid in ['equilibre("Fe[2+]=Fe[3+]")','masse("Xx")','titrage(0.1,20,0,20)']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13
+    biology={
+        'transcription("ATGC")':"AUGC",'transcription("GCAT","matrice")':"AUGC",
+        'traduction("AUGGCUUAA")':"MA*",'traduction("AAUGGCU",1)':"MA",
+        'mutations("ACGT","AGGT")':"1","alleles(25,50,25)":"1/2",
+        "enzyme(10,2,2)":"5","simpson([5,5])":"1/2","densite_population(100,20)":"5",
+        "capture_recapture(9,9,4)":"19","datation(1/4,5730)":"11460",
+        "tectonique(100,1000000)":"10","gradient_geothermique(10,70,2)":"30",
+        "profondeur_echo(1500,2)":"1500","debit_cardiaque(70,70)":"49/10","ventilation(12,500)":"6"
+    }
+    for expression,expected in biology.items():
+        actual=calculate(expression)["text"]
+        assert actual==expected,(expression,actual,expected)
+    assert len(CODONS)==64 and CODONS["AUG"]=="M" and CODONS["UGA"]=="*"
+    mono=calculate('croisement("Aa","Aa")')
+    assert mono["table"]["rows"]==[["AA","1/4","25 %"],["Aa","1/2","50 %"],["aa","1/4","25 %"]]
+    assert len(calculate('croisement("AaBb","AaBb")')["table"]["rows"])==9
+    assert len(calculate("enzyme(10,2,2)")["curves"][0]["points"])==201
+    assert abs(float(calculate("shannon([1,1])")["text"])-0.6931471806)<1e-8
+    assert abs(float(calculate("selection(0.5,1,1,1,10)")["text"])-0.5)<1e-9
+    assert float(calculate("potentiel_nernst(1,10,10)")["text"])==0
+    for invalid in ['croisement("Aa","Bb")','traduction("XYZ")','mutations("AC","A")','datation(2,5730)','capture_recapture(10,10,0)']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
