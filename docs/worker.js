@@ -18,7 +18,8 @@ onmessage = async ({data}) => {
   try {
     const py = await ready;
     py.globals.set("user_expression", data.expression);
-    const output = await py.runPythonAsync("engine.calculate_json(user_expression)");
+    py.globals.set("input_mode", data.mode || "auto");
+    const output = await py.runPythonAsync("engine.calculate_json(user_expression, input_mode)");
     postMessage({type:"result",id:data.id,result:JSON.parse(output)});
   } catch(error) {
     postMessage({type:"result",id:data.id,result:{error:String(error)}});
