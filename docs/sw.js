@@ -1,5 +1,5 @@
-const CACHE="scientifique-0.8";
-const ASSETS=["./","index.html","style.css","app.js","graph.js","worker.js","engine.py","manifest.webmanifest","icon.svg"];
+const CACHE="scientifique-0.9";
+const ASSETS=["./","index.html","style.css","app.js","graph.js","worker.js","engine.py","manifest.webmanifest","icon.svg","lab.html","lab.css","lab-models.js","lab.js"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith("scientifique-")&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{
