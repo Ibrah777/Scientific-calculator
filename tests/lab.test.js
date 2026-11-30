@@ -18,4 +18,9 @@ test("enzyme : demi-saturation",()=>near(evaluate("enzyme",[10,2,2]).metrics[0].
 test("sélection neutre",()=>near(evaluate("selection",[.5,1,1,1,50]).metrics[0].value,.5));
 test("écosystème : équilibre",()=>{const r=evaluate("ecosysteme",[40,24,.6,.5]);for(const [x,y] of r.series[0].points)near(y,40);for(const [x,y] of r.series[1].points)near(y,24)});
 test("paramètres invalides",()=>assert.throws(()=>evaluate("pendule",[0,10])));
+test("RLC : courant à la résonance",()=>{const r=evaluate("rlc_resonance",[20,50,10,5]);near(r.metrics[0].value,1/(2*Math.PI*Math.sqrt(.05*1e-5)));near(r.markers[0][1],.25)});
+test("Orbite circulaire : distance constante",()=>{const r=evaluate("orbite_elliptique",[10000,0]);for(const [,v] of r.series[0].points)near(v,10000)});
+test("Orbite elliptique : périastre et apoastre",()=>{const r=evaluate("orbite_elliptique",[15000,.2]);near(r.metrics[0].value,12000);near(r.metrics[1].value,18000)});
+test("Poiseuille : vitesse nulle à la paroi",()=>{const r=evaluate("tube_laminaire",[2,1,100,5]);near(r.series[0].points[0][1],0);near(r.series[0].points.at(-1)[1],0);near(r.series[0].points[150][1],.02)});
+test("Poiseuille : régime non garanti",()=>assert.equal(evaluate("tube_laminaire",[5,.5,500,1]).metrics[3].value,"Non garantie"));
 console.log(checks+" tests réussis");
