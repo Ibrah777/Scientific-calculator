@@ -55,5 +55,5 @@
   $("labPNG").onclick=()=>{if(data)canvas.toBlob(b=>{if(b)download(b,key+".png")},"image/png")};
   $("labCSV").onclick=()=>{if(!data)return;const rows=["serie;x;y",...data.series.flatMap(s=>s.points.map(([x,y])=>s.name+";"+x+";"+(y??"")))];download(new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8"}),key+".csv")};
   choose(key);
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
 })();
