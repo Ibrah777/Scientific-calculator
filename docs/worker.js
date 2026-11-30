@@ -9,7 +9,7 @@ async function initialise() {
   py.globals.set("engine_source", await response.text());
   await py.runPythonAsync("exec(engine_source, engine.__dict__)\ndel engine_source");
   const count = await py.runPythonAsync("engine.smoke_test()");
-  postMessage({type:"ready",count,version:"1.8-alpha"});
+  postMessage({type:"ready",count,version:"1.9-alpha"});
   return py;
 }
 ready = initialise();
