@@ -2121,7 +2121,190 @@ def climat_equilibre(solar,albedo,emissivity=s.S.One):
     return result(s.N(value,10),["Bilan radiatif à zéro dimension : (1−A)S/4=εσT⁴.","Température d'équilibre effective d'un modèle gris homogène, sans dynamique atmosphérique ou océanique ; pas une prévision du climat."],"K")
 
 
+
+# Référentiel 1.8 : valeurs numériques documentées, sans changement des symboles existants.
+REFERENCE_CONSTANTS={
+  "c": [
+    "Vitesse de la lumière",
+    "299792458",
+    "m/s",
+    "Exacte",
+    "si"
+  ],
+  "h": [
+    "Constante de Planck",
+    "6.62607015e-34",
+    "J·s",
+    "Exacte",
+    "si"
+  ],
+  "q_e": [
+    "Charge élémentaire",
+    "1.602176634e-19",
+    "C",
+    "Exacte",
+    "si"
+  ],
+  "k_B": [
+    "Constante de Boltzmann",
+    "1.380649e-23",
+    "J/K",
+    "Exacte",
+    "si"
+  ],
+  "NA": [
+    "Constante d’Avogadro",
+    "6.02214076e23",
+    "mol⁻¹",
+    "Exacte",
+    "si"
+  ],
+  "nu_Cs": [
+    "Fréquence hyperfine du césium 133",
+    "9192631770",
+    "Hz",
+    "Exacte",
+    "si"
+  ],
+  "K_cd": [
+    "Efficacité lumineuse à 540 THz",
+    "683",
+    "lm/W",
+    "Exacte",
+    "si"
+  ],
+  "R": [
+    "Constante molaire des gaz",
+    "8.31446261815324",
+    "J/(mol·K)",
+    "Exacte",
+    "nist"
+  ],
+  "G": [
+    "Constante gravitationnelle",
+    "6.67430e-11",
+    "m³/(kg·s²)",
+    "Mesurée",
+    "nist"
+  ],
+  "m_e": [
+    "Masse de l’électron",
+    "9.1093837139e-31",
+    "kg",
+    "Mesurée",
+    "nist"
+  ],
+  "g0": [
+    "Pesanteur normale",
+    "9.80665",
+    "m/s²",
+    "Convention",
+    "nist"
+  ],
+  "sigma_SB": [
+    "Constante de Stefan-Boltzmann",
+    "5.670374419e-8",
+    "W/(m²·K⁴)",
+    "Arrondie",
+    "nist"
+  ],
+  "hbar": [
+    "Constante de Planck réduite",
+    "1.054571817e-34",
+    "J·s",
+    "Arrondie",
+    "nist"
+  ]
+}
+REFERENCE_PLANETS={
+  "Mercure": [
+    "0.330",
+    4879,
+    5429,
+    "3.7",
+    "88.0",
+    "57.9"
+  ],
+  "Vénus": [
+    "4.87",
+    12104,
+    5243,
+    "8.9",
+    "224.7",
+    "108.2"
+  ],
+  "Terre": [
+    "5.97",
+    12756,
+    5514,
+    "9.8",
+    "365.2",
+    "149.6"
+  ],
+  "Mars": [
+    "0.642",
+    6792,
+    3934,
+    "3.7",
+    "687",
+    "228"
+  ],
+  "Jupiter": [
+    "1898",
+    142984,
+    1326,
+    "23.1",
+    "4331",
+    "778.5"
+  ],
+  "Saturne": [
+    "568",
+    120536,
+    687,
+    "9.0",
+    "10747",
+    "1432"
+  ],
+  "Uranus": [
+    "86.8",
+    51118,
+    1270,
+    "8.7",
+    "30589",
+    "2867"
+  ],
+  "Neptune": [
+    "102",
+    49528,
+    1638,
+    "11.0",
+    "59800",
+    "4515"
+  ]
+}
+def constante(symbol):
+    if symbol not in REFERENCE_CONSTANTS:raise ValueError("Constante inconnue : c, h, q_e, k_B, NA, nu_Cs, K_cd, R, G, m_e, g0, sigma_SB, hbar.")
+    name,value,unit,status,source=REFERENCE_CONSTANTS[symbol]
+    return result(s.Rational(value),[name+" ; "+status+".","Valeur nominale : "+value+".","Source : BIPM (SI) ou NIST (CODATA 2022). Les valeurs mesurées et arrondies ne deviennent pas exactes parce que le moteur utilise une fraction."],unit)
+
+def planete(name,field=None):
+    import unicodedata
+    def norm(v):return "".join(c for c in unicodedata.normalize("NFD",v.lower().strip()) if not unicodedata.combining(c))
+    key=next((k for k in REFERENCE_PLANETS if norm(k)==norm(name)),None)
+    if key is None:raise ValueError("Planète du Système solaire attendue.")
+    mass,diam,density,g,period,distance=REFERENCE_PLANETS[key]
+    values={"masse":(s.Rational(mass)*10**24,"kg"),"diametre":(s.Integer(diam),"km"),"densite":(s.Integer(density),"kg/m³"),"gravite":(s.Rational(g),"m/s²"),"periode":(s.Rational(period),"jours"),"distance":(s.Rational(distance)*10**6,"km")}
+    steps=["NASA NSSDCA, Planetary Fact Sheet : valeurs arrondies, diamètre équatorial, gravité de référence. Distance moyenne au Soleil ; pas une éphéméride.","Sur les planètes géantes, gravité à un niveau conventionnel, pas à une surface solide."]
+    if field is not None:
+        if field not in values:raise ValueError("Champ : masse, diametre, densite, gravite, periode, distance.")
+        v,unit=values[field];return result(v,steps,unit)
+    out=result(key,steps)
+    out["table"]={"headers":["Propriété","Valeur nominale","Unité"],"rows":[[k,str(v),u] for k,(v,u) in values.items()]}
+    return out
+
+
 FUNCTIONS={
+    "constante":constante,"planete":planete,
     "alignement":alignement,"orf":orf,"proteine":proteine,"kmers":kmers,
     "sir":sir,"seir":seir,"lotka_volterra":lotka_volterra,"datation_fille":datation_fille,
     "distance_sismique":distance_sismique,"energie_sismique":energie_sismique,"flux_geothermique":flux_geothermique,"climat_equilibre":climat_equilibre,
@@ -2189,6 +2372,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "constante":{0},"planete":{0,1},
     "alignement":{0,1,2},"orf":{0},"proteine":{0},"kmers":{0},
     "molecule":{0},"molecule_nom":{0},"insaturation":{0},"isomeres_formule":{0,1},
     "conique":{0},"coordonnees":{1,2},
@@ -2687,8 +2871,15 @@ def selftest():
     assert len(calculate("lotka_volterra([40,9],0.6,0.025,0.0125,0.4,10,100)")["curves"])==2
     for invalid in ['alignement("AT","AU")','orf("AXT")','proteine("AX")','kmers("A",2)',"sir([1,0,0],100,1,10,1)","distance_sismique(3,6,1)","datation_fille(0,1,1)","climat_equilibre(1361,2)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    assert calculate('constante("c")')["text"]=="299792458"
+    assert calculate('constante("h")')["unit"]=="J·s"
+    assert calculate('planete("Venus","diametre")')["text"]=="12104"
+    assert calculate('planete("Terre","periode")')["text"]=="1826/5"
+    assert len(calculate('planete("Mars")')["table"]["rows"])==6
+    for invalid in ['constante("inconnue")','planete("Pluton")','planete("Mars","inconnu")']:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
