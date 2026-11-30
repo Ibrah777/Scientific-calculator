@@ -2,7 +2,7 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 0.6 (expérimentale)
+## Version 0.7 (expérimentale)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
@@ -13,6 +13,8 @@ Application scientifique indépendante pour les mathématiques, la physique, la 
 - Module physique : conversions dimensionnelles, mécanique, circuits, optique, thermodynamique, relativité et photon.
 - Chimie : ions, hydrates, conservation des charges, tableau périodique, composition, avancement, titrages, équilibres, Nernst et cinétique d’ordre 1.
 - SVT : croisements mendéliens, ADN/ARN, traduction, diversité génétique, sélection, enzymologie, écologie, géologie et physiologie.
+- Moteur pédagogique : résolution d’équations de degrés 1 et 2, dérivation par règles, primitives polynomiales, élimination de Gauss, vérifications et recherche de grandeurs dans des formules.
+- Mode apprentissage : indices à la demande, correction masquée, export texte.
 - Recherche des commandes par discipline.
 - Base d'application web installable (PWA).
 
