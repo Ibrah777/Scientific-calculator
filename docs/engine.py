@@ -2303,7 +2303,156 @@ def planete(name,field=None):
     return out
 
 
+
+# Solveur d'énoncés contrôlés : aucune interprétation libre des valeurs non reconnues.
+# Toutes les entrées sont étiquetées ; aucun nombre ou unité implicite n'est inventé.
+PROBLEM_FIELDS={
+    "masse":("kg","m"),"vitesse":("m/s","v"),"acceleration":("m/s^2","a"),
+    "force":("N","F"),"poids":("N","P"),"gravite":("m/s^2","g"),
+    "distance":("m","d"),"duree":("s","t"),"energie cinetique":("J","E"),
+    "tension":("V","U"),"resistance":("ohm","R"),"intensite":("A","I"),
+    "puissance":("W","P"),"energie electrique":("J","E"),
+    "quantite de matiere":("mol","n"),"volume":("L","V"),"concentration":("mol/L","C"),
+    "masse molaire":("g/mol","M"),"masse solute":("g","m"),
+    "frequence":("Hz","f"),"longueur d'onde":("m","lam"),
+    "masse volumique":("kg/m^3","rho"),"volume objet":("m^3","V"),
+    "chaleur":("J","Q"),"capacite thermique massique":("J/(kg*K)","cp"),
+    "variation de temperature":("K","dT"),
+}
+# Formules explicites : chaque règle calcule une seule cible à partir de données connues.
+# Le catalogue est volontairement acyclique lors d'une recherche (profondeur bornée).
+PROBLEM_RULES=[
+    ("force",("masse","acceleration"),"F = m × a",lambda m,a:m*a),
+    ("masse",("force","acceleration"),"m = F/a",lambda f,a:f/a),
+    ("acceleration",("force","masse"),"a = F/m",lambda f,m:f/m),
+    ("poids",("masse","gravite"),"P = m × g",lambda m,g:m*g),
+    ("vitesse",("distance","duree"),"v = d/t",lambda d,t:d/t),
+    ("distance",("vitesse","duree"),"d = v × t",lambda v,t:v*t),
+    ("duree",("distance","vitesse"),"t = d/v",lambda d,v:d/v),
+    ("energie cinetique",("masse","vitesse"),"Ec = ½mv²",lambda m,v:m*v*v/2),
+    ("tension",("resistance","intensite"),"U = R × I",lambda r,i:r*i),
+    ("resistance",("tension","intensite"),"R = U/I",lambda u,i:u/i),
+    ("intensite",("tension","resistance"),"I = U/R",lambda u,r:u/r),
+    ("puissance",("tension","intensite"),"P = U × I (continu)",lambda u,i:u*i),
+    ("energie electrique",("puissance","duree"),"E = P × t (puissance constante)",lambda p,t:p*t),
+    ("quantite de matiere",("masse solute","masse molaire"),"n = m/M",lambda m,M:m/M),
+    ("concentration",("quantite de matiere","volume"),"C = n/V",lambda n,v:n/v),
+    ("quantite de matiere",("concentration","volume"),"n = C × V",lambda c,v:c*v),
+    ("volume",("quantite de matiere","concentration"),"V = n/C",lambda n,c:n/c),
+    ("masse solute",("quantite de matiere","masse molaire"),"m = n × M",lambda n,M:n*M),
+    ("longueur d'onde",("vitesse","frequence"),"λ = v/f",lambda v,f:v/f),
+    ("frequence",("vitesse","longueur d'onde"),"f = v/λ",lambda v,l:v/l),
+    ("masse volumique",("masse","volume objet"),"ρ = m/V",lambda m,v:m/v),
+    ("chaleur",("masse","capacite thermique massique","variation de temperature"),"Q = m × cp × ΔT (sans changement de phase)",lambda m,cp,t:m*cp*t),
+]
+PROBLEM_ALIASES={"temps":"duree","durée":"duree","masse du solute":"masse solute","courant":"intensite","intensite du courant":"intensite","energie":"energie cinetique","longueur onde":"longueur d'onde","delta t":"variation de temperature","volume de solution":"volume","vitesse moyenne":"vitesse"}
+def problem_norm(text):
+    import unicodedata
+    text="".join(c for c in unicodedata.normalize("NFD",text.lower().replace("’","'")) if not unicodedata.combining(c))
+    return " ".join(text.strip().split())
+
+def problem_field(text):
+    key=problem_norm(text)
+    key=PROBLEM_ALIASES.get(key,key)
+    if key not in PROBLEM_FIELDS:raise ValueError("Grandeur non reconnue : "+text+". Voir les exemples du solveur.")
+    return key
+
+def problem_convert(value,unit,target):
+    unit=unit.strip().replace("−","-").replace("°C","degC")
+    aliases={"litre":"L","litres":"L","l":"L","ml":"mL","km/h":"km/h","kΩ":"kohm","kΩ":"kohm","Ω":"ohm","ohms":"ohm","seconde":"s","secondes":"s","minutes":"min","heure":"h","heures":"h","kg/m³":"kg/m^3"}
+    unit=aliases.get(unit,unit)
+    # Δ°C = ΔK, uniquement pour une différence de température.
+    if unit=="degC" and target=="K":unit="K"
+    a,da=unit_parse(unit);b,db=unit_parse(target)
+    if da!=db:raise ValueError(f"Unité incompatible : {unit} ne correspond pas à {target}.")
+    return s.simplify(value*a/b)
+
+def problem_value(number):
+    literal=nat_number(number)
+    exponent=re.search(r"[eE]([+-]?\d+)$",literal)
+    if len(literal)>80 or (exponent and abs(int(exponent[1]))>100):raise ValueError("Valeur hors limites.")
+    return s.Rational(literal)
+
+def problem_domain(key,value):
+    real(value,key)
+    if key in ("force","acceleration","tension","intensite","puissance","energie electrique","chaleur","variation de temperature"):return
+    if key in ("masse","masse molaire","volume","volume objet","resistance","duree","frequence","longueur d'onde","capacite thermique massique","gravite") and value<=0:raise ValueError(key+" doit être strictement positif.")
+    if value<0:raise ValueError(key+" doit être positif ou nul.")
+
+def problem_solve(target,known):
+    def derive(key,trail,depth):
+        if key in known:return known[key],[]
+        if key in trail or depth>=5:return None
+        candidates=[]
+        for dest,deps,formula,fn in PROBLEM_RULES:
+            if dest!=key:continue
+            children=[derive(dep,trail|{key},depth+1) for dep in deps]
+            if any(child is None for child in children):continue
+            vals=[child[0] for child in children]
+            try:
+                value=s.simplify(fn(*vals));problem_domain(key,value)
+            except (ValueError,TypeError,ZeroDivisionError):continue
+            chain=[]
+            for _,steps in children:
+                for step in steps:
+                    if step[0] not in [v[0] for v in chain]:chain.append(step)
+            chain.append((key,formula,deps,vals,value))
+            candidates.append((value,chain))
+        if not candidates:return None
+        if any(s.simplify(v-candidates[0][0])!=0 for v,_ in candidates):raise ValueError("Données contradictoires pour "+key+".")
+        return min(candidates,key=lambda v:len(v[1]))
+    # Contrôler les relations entièrement renseignées, puis la cible.
+    for dest,deps,formula,fn in PROBLEM_RULES:
+        if dest in known and all(dep in known for dep in deps):
+            value=s.simplify(fn(*(known[dep] for dep in deps)))
+            if value.is_finite is not True or s.simplify(value-known[dest])!=0:raise ValueError("Données incompatibles avec "+formula+".")
+    answer=derive(target,set(),0)
+    if answer is None:
+        alternatives=[" + ".join(dep for dep in deps if dep not in known) for dest,deps,_,_ in PROBLEM_RULES if dest==target]
+        raise ValueError("Données insuffisantes ou solution non admissible pour "+target+". Données directes possibles : "+" ; ou ".join(alternatives or ["aucune règle disponible"])+".")
+    return answer
+
+def probleme(text):
+    if not isinstance(text,str) or not text.strip() or len(text)>450:raise ValueError("Énoncé de 1 à 450 caractères.")
+    parts=[p.strip().rstrip(".?!").strip() for p in text.replace("’","'").split(";")]
+    first=re.fullmatch(r"(?:calcule|calculer|trouve|détermine|déterminer)\s+(?:(?:la|le|l')\s*)?(.+?)(?:\s+en\s+(.+))?",parts[0],re.I)
+    if not first:raise ValueError("Format : Calcule [grandeur] ; [grandeur] = [nombre] [unité] ; …")
+    target=problem_field(first[1]);target_unit=PROBLEM_FIELDS[target][0];output_unit=first[2] or target_unit
+    known={};rows=[];conversions=[]
+    for clause in parts[1:]:
+        # Données issues du référentiel : une planète ou une molécule explicitement nommée.
+        planet_match=re.fullmatch(r"(?:sur|plan[eè]te\s*=)\s+(.+)",clause,re.I)
+        molecule_match=re.fullmatch(r"(?:solut[eé]|mol[eé]cule)\s*=\s*([A-Za-z0-9()]+)",clause,re.I)
+        if planet_match:
+            ref=planete(planet_match[1],"gravite")
+            key="gravite";value=parse(ref["text"]);unit="m/s^2";raw=planet_match[1]+" (NASA, valeur arrondie)"
+        elif molecule_match:
+            key="masse molaire";raw=molecule_match[1];unit="g/mol";value=parse(masse(raw)["text"])
+        else:
+            m=re.fullmatch(r"(.+?)\s*=\s*("+NAT_NUMBER+r")\s+(.+)",clause)
+            if not m:raise ValueError("Donnée non reconnue : "+clause+". Écrire grandeur = nombre unité.")
+            key=problem_field(m[1]);raw=m[2];unit=m[3];value=problem_convert(problem_value(raw),unit,PROBLEM_FIELDS[key][0])
+        problem_domain(key,value)
+        if key in known and known[key]!=value:raise ValueError("Deux valeurs différentes pour "+key+".")
+        known[key]=value
+        rows.append([key,raw+" "+unit,str(value)+" "+PROBLEM_FIELDS[key][0]])
+    if not known:raise ValueError("Ajouter des données après un point-virgule, avec unités.")
+    if target in known:raise ValueError("La grandeur cherchée est déjà fournie ; préciser l'inconnue.")
+    value,chain=problem_solve(target,known)
+    final=problem_convert(value,target_unit,output_unit)
+    steps=["Identifier l'inconnue : "+target+".","Convertir chaque donnée vers l'unité utilisée par sa relation."]
+    for key,formula,deps,vals,answer in chain:
+        steps.append(formula+" ; "+", ".join(f"{d} = {v} {PROBLEM_FIELDS[d][0]}" for d,v in zip(deps,vals))+f" ; {key} = {answer} {PROBLEM_FIELDS[key][0]}.")
+    if output_unit!=target_unit:steps.append(f"Convertir {value} {target_unit} en {output_unit} : {final}.")
+    steps.append("Modèle scolaire : vitesse moyenne, forces et grandeurs scalaires, circuit continu idéal, hypothèses des formules indiquées. Vérifier la pertinence du modèle.")
+    out=lesson(final,steps,["Repérer les données et leurs dimensions.","Chercher une relation reliant l'inconnue aux données disponibles."],["Dimensions des données et de l'unité demandée vérifiées.","Les relations entièrement renseignées ont été contrôlées."],output_unit)
+    out["table"]={"headers":["Donnée identifiée","Saisie","Valeur utilisée"],"rows":rows}
+    out["interpreted"]="Solveur d'énoncés : "+target+" ; "+" → ".join(k for k,_,_,_,_ in chain)
+    return out
+
+
 FUNCTIONS={
+    "probleme":probleme,
     "constante":constante,"planete":planete,
     "alignement":alignement,"orf":orf,"proteine":proteine,"kmers":kmers,
     "sir":sir,"seir":seir,"lotka_volterra":lotka_volterra,"datation_fille":datation_fille,
@@ -2372,6 +2521,7 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 # Les fonctions SymPy peuvent interpréter des chaînes via sympify.
 # Autoriser uniquement les positions textuelles explicitement prévues par nos wrappers.
 TEXT_ARGS={
+    "probleme":{0},
     "constante":{0},"planete":{0,1},
     "alignement":{0,1,2},"orf":{0},"proteine":{0},"kmers":{0},
     "molecule":{0},"molecule_nom":{0},"insaturation":{0},"isomeres_formule":{0,1},
@@ -2541,9 +2691,10 @@ def dispatch(text,mode="auto"):
     if mode not in ("auto","commande","francais"): raise ValueError("Mode inconnu.")
     # En automatique, les phrases ont un préfixe suivi d'un espace ; les appels
     # de fonctions tels que convertir(...) gardent leur syntaxe habituelle.
-    natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
+    natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|détermine|déterminer|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
     if mode=="auto" and re.match(r"^\s*l[’\'](?:int[ée]grale|[âa]ge)\s",text,re.I): natural=True
     if not natural: return calculate(text)
+    if ";" in text and re.match(r"^\s*(?:calcule|calculer|trouve|détermine|déterminer)\s",text,re.I):return probleme(text)
     command=interpret_fr(text)
     value=calculate(command)
     value["interpreted"]=command
@@ -2878,8 +3029,24 @@ def selftest():
     assert len(calculate('planete("Mars")')["table"]["rows"])==6
     for invalid in ['constante("inconnue")','planete("Pluton")','planete("Mars","inconnu")']:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    problems={
+        "Calcule la vitesse en km/h ; distance = 150 km ; durée = 2 h":"75",
+        "Calcule la force ; masse = 500 g ; acceleration = 4 m/s^2":"2",
+        "Calcule l'intensité ; tension = 12 V ; resistance = 2 kohm":"3/500",
+        "Calcule l'énergie électrique ; tension = 12 V ; resistance = 6 ohm ; durée = 2 min":"2880",
+        "Calcule l'énergie cinétique ; masse = 2 kg ; distance = 100 m ; durée = 10 s":"100",
+        "Calcule la concentration ; masse solute = 18 g ; masse molaire = 18 g/mol ; volume = 500 mL":"2",
+        "Calcule le poids ; masse = 10 kg ; sur Mars":"37",
+        "Calcule la chaleur ; masse = 2 kg ; capacite thermique massique = 4200 J/(kg*K) ; variation de temperature = 10 K":"84000",
+        "Calcule la longueur d'onde ; vitesse = 340 m/s ; frequence = 170 Hz":"2"
+    }
+    for expression,expected in problems.items():
+        assert dispatch(expression)["text"]==expected,expression
+    assert len(dispatch("Calcule la force ; masse = 500 g ; acceleration = 4 m/s^2")["table"]["rows"])==2
+    for invalid in ["Calcule la force ; masse = 2 kg","Calcule la vitesse ; distance = 2 kg ; durée = 1 s","Calcule la puissance ; tension = 10 V ; intensite = 1 A ; resistance = 2 ohm","Calcule la force ; masse = 1 kg ; masse = 2 kg ; acceleration = 1 m/s^2","Calcule la vitesse en kg ; distance = 1 m ; durée = 1 s","Calcule la vitesse ; distance = 1 m ; durée = 0 s"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+7
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
