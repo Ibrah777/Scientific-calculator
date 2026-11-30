@@ -10,7 +10,7 @@ const Graph=(()=>{
     clear();
     const curves=result.curves||(result.points?[{label:result.text,points:result.points}]:[]);
     if(!curves.length&&!result.surface)return;
-    data={curves,mesh:result.surface,markers:result.markers||[],scatter:result.scatter||[],animated:!!result.animation};
+    data={curves,mesh:result.surface,markers:result.markers||[],scatter:result.scatter||[],equalAxes:!!result.equalAxes,animated:!!result.animation};
     canvas.hidden=false;controls.hidden=false;az=.65;el=.7;progress=1;
     document.getElementById("replay").hidden=!data.animated;
     if(!data.mesh){
@@ -18,7 +18,7 @@ const Graph=(()=>{
       const xs=all.map(p=>p[0]).filter(Number.isFinite),ys=all.map(p=>p[1]).filter(Number.isFinite);
       let xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=ys.length?Math.min(...ys):-1,ymax=ys.length?Math.max(...ys):1;
       if(xmin===xmax){xmin-=1;xmax+=1}if(ymin===ymax){ymin-=1;ymax+=1}
-      const dy=(ymax-ymin)*.07;initial={xmin,xmax,ymin:ymin-dy,ymax:ymax+dy};view={...initial};
+      if(data.equalAxes){const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;const units=Math.max((xmax-xmin)/(w-2*p),(ymax-ymin)/(h-2*p))*1.15;initial={xmin:cx-units*(w-2*p)/2,xmax:cx+units*(w-2*p)/2,ymin:cy-units*(h-2*p)/2,ymax:cy+units*(h-2*p)/2}}else{const dy=(ymax-ymin)*.07;initial={xmin,xmax,ymin:ymin-dy,ymax:ymax+dy}}view={...initial};
       curves.forEach((c,i)=>{const label=document.createElement("span");label.textContent="● "+c.label;label.style.color=palette[i%palette.length];legend.append(label)});
       if(data.scatter.length){const label=document.createElement("span");label.textContent="● Observations";label.style.color="#f7a963";legend.append(label)}
     }else{legend.textContent="Surface 3D · glisser pour tourner · axes normalisés";view={scale:1}}
@@ -34,7 +34,7 @@ const Graph=(()=>{
     ctx.save();ctx.beginPath();ctx.rect(p,p,w-2*p,h-2*p);ctx.clip();
     ctx.strokeStyle="#7e8eaa";ctx.beginPath();if(xmin<=0&&xmax>=0){ctx.moveTo(X(0),p);ctx.lineTo(X(0),h-p)}if(ymin<=0&&ymax>=0){ctx.moveTo(p,Y(0));ctx.lineTo(w-p,Y(0))}ctx.stroke();
     data.curves.forEach((c,i)=>{ctx.strokeStyle=palette[i%palette.length];ctx.lineWidth=2;ctx.beginPath();let last=null;
-      for(const [x,y] of c.points){if(!Number.isFinite(y)){last=null;continue}if(last===null||Math.abs(Y(y)-Y(last))>h*.65)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));last=y}ctx.stroke()});
+      for(const [x,y] of c.points){if(!Number.isFinite(y)){last=null;continue}if(last===null||(!data.equalAxes&&Math.abs(Y(y)-Y(last))>h*.65))ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));last=y}ctx.stroke()});
     ctx.fillStyle="#f7a963";for(const [x,y] of data.scatter){if(!Number.isFinite(x)||!Number.isFinite(y))continue;ctx.beginPath();ctx.arc(X(x),Y(y),4,0,Math.PI*2);ctx.fill()}
     const marks=[...data.markers];if(data.animated){const pts=data.curves[0].points;marks.push(pts[Math.round(progress*(pts.length-1))])}
     ctx.fillStyle="#fff";for(const [x,y] of marks){ctx.beginPath();ctx.arc(X(x),Y(y),5,0,Math.PI*2);ctx.fill()}ctx.restore();
