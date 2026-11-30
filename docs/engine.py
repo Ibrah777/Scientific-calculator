@@ -2326,7 +2326,7 @@ PROBLEM_RULES=[
     ("masse",("force","acceleration"),"m = F/a",lambda f,a:f/a),
     ("acceleration",("force","masse"),"a = F/m",lambda f,m:f/m),
     ("poids",("masse","gravite"),"P = m × g",lambda m,g:m*g),
-    ("vitesse",("distance","duree"),"v = d/t",lambda d,t:d/t),
+    ("vitesse",("distance","duree"),"v = d/t (vitesse moyenne ; constante si utilisée pour Ec)",lambda d,t:d/t),
     ("distance",("vitesse","duree"),"d = v × t",lambda v,t:v*t),
     ("duree",("distance","vitesse"),"t = d/v",lambda d,v:d/v),
     ("energie cinetique",("masse","vitesse"),"Ec = ½mv²",lambda m,v:m*v*v/2),
@@ -2345,7 +2345,7 @@ PROBLEM_RULES=[
     ("masse volumique",("masse","volume objet"),"ρ = m/V",lambda m,v:m/v),
     ("chaleur",("masse","capacite thermique massique","variation de temperature"),"Q = m × cp × ΔT (sans changement de phase)",lambda m,cp,t:m*cp*t),
 ]
-PROBLEM_ALIASES={"temps":"duree","durée":"duree","masse du solute":"masse solute","courant":"intensite","intensite du courant":"intensite","energie":"energie cinetique","longueur onde":"longueur d'onde","delta t":"variation de temperature","volume de solution":"volume","vitesse moyenne":"vitesse"}
+PROBLEM_ALIASES={"temps":"duree","durée":"duree","masse du solute":"masse solute","courant":"intensite","intensite du courant":"intensite","longueur onde":"longueur d'onde","delta t":"variation de temperature","volume de solution":"volume","vitesse moyenne":"vitesse"}
 def problem_norm(text):
     import unicodedata
     text="".join(c for c in unicodedata.normalize("NFD",text.lower().replace("’","'")) if not unicodedata.combining(c))
@@ -2449,6 +2449,28 @@ def probleme(text):
     out["table"]={"headers":["Donnée identifiée","Saisie","Valeur utilisée"],"rows":rows}
     out["interpreted"]="Solveur d'énoncés : "+target+" ; "+" → ".join(k for k,_,_,_,_ in chain)
     return out
+
+
+
+def phrase_scientifique(text):
+    # Reconnaissance stricte de phrases complètes. Rien n'est extrait d'un texte partiel.
+    text=" ".join(text.strip().replace("’","'").split()).rstrip("?!").rstrip(".").strip()
+    number="("+NAT_NUMBER+")"
+    # Les unités ne sont pas normalisées en minuscules : mA et MA ne sont pas synonymes.
+    u=r"([^\s;,.!?]+)"
+    match=re.fullmatch(r"(?:un objet|un mobile|une voiture) de "+number+r"\s+"+u+r" (?:se déplace|roule) à "+number+r"\s+"+u+r"\.\s*(?:quelle est son énergie cinétique|calcule son énergie cinétique)",text,re.I)
+    if match:return probleme(f"Calcule énergie cinétique ; masse = {match[1]} {match[2]} ; vitesse = {match[3]} {match[4]}")
+    match=re.fullmatch(r"(?:un objet|un mobile|une voiture) parcourt "+number+r"\s+"+u+r" en "+number+r"\s+"+u+r"\.\s*(?:quelle est sa vitesse moyenne|calcule sa vitesse moyenne)(?: en "+u+r")?",text,re.I)
+    if match:return probleme(f"Calcule vitesse en {match[5] or 'm/s'} ; distance = {match[1]} {match[2]} ; durée = {match[3]} {match[4]}")
+    match=re.fullmatch(r"(?:une résistance|un résistor) de "+number+r"\s+"+u+r" est soumis(?:e)? à une tension de "+number+r"\s+"+u+r"\.\s*(?:quelle est l'intensité|calcule l'intensité)(?: en "+u+r")?",text,re.I)
+    if match:return probleme(f"Calcule intensité en {match[5] or 'A'} ; résistance = {match[1]} {match[2]} ; tension = {match[3]} {match[4]}")
+    match=re.fullmatch(r"quel est le poids d'un objet de "+number+r"\s+"+u+r" sur (.+)",text,re.I)
+    if match:return probleme(f"Calcule poids ; masse = {match[1]} {match[2]} ; sur {match[3]}")
+    match=re.fullmatch(r"quelle est la (masse|gravité|période orbitale|densité) (?:de |sur |d')(.+)",text,re.I)
+    if match:
+        name=match[2].strip();field={"masse":"masse","gravite":"gravite","periode orbitale":"periode","densite":"densite"}[problem_norm(match[1])]
+        out=planete(name,field);out["interpreted"]="planete("+nat_quote(name)+","+nat_quote(field)+")";return out
+    return None
 
 
 FUNCTIONS={
@@ -2691,10 +2713,12 @@ def dispatch(text,mode="auto"):
     if mode not in ("auto","commande","francais"): raise ValueError("Mode inconnu.")
     # En automatique, les phrases ont un préfixe suivi d'un espace ; les appels
     # de fonctions tels que convertir(...) gardent leur syntaxe habituelle.
-    natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|détermine|déterminer|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
+    natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|détermine|déterminer|quel|quelle|un|une|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
     if mode=="auto" and re.match(r"^\s*l[’\'](?:int[ée]grale|[âa]ge)\s",text,re.I): natural=True
     if not natural: return calculate(text)
     if ";" in text and re.match(r"^\s*(?:calcule|calculer|trouve|détermine|déterminer)\s",text,re.I):return probleme(text)
+    phrase=phrase_scientifique(text)
+    if phrase is not None:return phrase
     command=interpret_fr(text)
     value=calculate(command)
     value["interpreted"]=command
@@ -3045,8 +3069,14 @@ def selftest():
     assert len(dispatch("Calcule la force ; masse = 500 g ; acceleration = 4 m/s^2")["table"]["rows"])==2
     for invalid in ["Calcule la force ; masse = 2 kg","Calcule la vitesse ; distance = 2 kg ; durée = 1 s","Calcule la puissance ; tension = 10 V ; intensite = 1 A ; resistance = 2 ohm","Calcule la force ; masse = 1 kg ; masse = 2 kg ; acceleration = 1 m/s^2","Calcule la vitesse en kg ; distance = 1 m ; durée = 1 s","Calcule la vitesse ; distance = 1 m ; durée = 0 s"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
+    assert dispatch("Un objet de 2 kg se déplace à 36 km/h. Quelle est son énergie cinétique ?")["text"]=="100"
+    assert dispatch("Une voiture parcourt 150 km en 2 h. Quelle est sa vitesse moyenne en km/h ?")["text"]=="75"
+    assert dispatch("Une résistance de 2 kohm est soumise à une tension de 12 V. Quelle est l'intensité en mA ?")["text"]=="6"
+    assert dispatch("Quel est le poids d'un objet de 10 kg sur Mars ?")["text"]=="37"
+    assert dispatch("Quelle est la gravité sur Mars ?")["text"]=="37/10"
+    assert "error" in json.loads(calculate_json("Une voiture parcourt 150 kg en 2 h. Quelle est sa vitesse moyenne ?"))
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+7
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13+len(organic)+15+len(bioadvanced)+17+8+len(problems)+13
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
