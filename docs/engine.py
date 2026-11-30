@@ -6,8 +6,13 @@ import operator
 import sympy as s
 
 def result(value, steps=(), unit=""):
-    return {"text": str(value), "pretty": s.pretty(value) if isinstance(value, s.Basic) else str(value),
-            "latex": s.latex(value) if isinstance(value, s.Basic) else "", "steps": list(steps), "unit": unit}
+    renderable = isinstance(value, (s.Basic, s.MatrixBase, list, tuple, dict))
+    try:
+        markup = s.printing.mathml(value, printer="presentation") if renderable else ""
+    except (TypeError, ValueError, NotImplementedError, AttributeError):
+        markup = ""
+    return {"text": str(value), "pretty": s.pretty(value) if renderable else str(value),
+            "latex": s.latex(value) if renderable else "", "mathml": markup, "steps": list(steps), "unit": unit}
 
 def positive(x, name):
     if x.is_real is not True or x.is_positive is not True:
@@ -171,7 +176,77 @@ def plot(expr,var,a,b):
         points.append([x,y])
     return {"text":str(expr), "pretty":s.pretty(expr), "latex":s.latex(expr), "steps":["Tracé numérique de 401 points : une discontinuité peut nécessiter un zoom."], "unit":"", "points":points}
 
+def suite_arith(u0,r,n):
+    if n.is_Integer is not True or not 0<=n<=10000: raise ValueError("n entier de 0 à 10000.")
+    return result(u0+n*r, ["uₙ = u₀ + nr."])
+
+def suite_geo(u0,q,n):
+    if n.is_Integer is not True or not 0<=n<=10000: raise ValueError("n entier de 0 à 10000.")
+    return result(u0*q**n, ["uₙ = u₀ × qⁿ."])
+
+def stats(values):
+    if not isinstance(values,list) or not values or len(values)>100 or any(getattr(x,"is_real",False) is not True for x in values):
+        raise ValueError("Liste de 1 à 100 nombres réels.")
+    n=len(values); mean=sum(values)/n
+    variance=sum((x-mean)**2 for x in values)/n
+    ordered=sorted(values)
+    median=(ordered[(n-1)//2]+ordered[n//2])/2
+    return result(f"n = {n} ; moyenne = {mean} ; médiane = {median} ; variance = {variance} ; écart-type = {s.sqrt(variance)}",
+        ["Moyenne = somme / n.", "Variance descriptive = somme des écarts au carré / n.", "Écart-type = racine de la variance."])
+
+def taylor(f,x,a,n):
+    if n.is_Integer is not True or not 0<=n<=12: raise ValueError("Ordre de 0 à 12.")
+    return result(s.series(f,x,a,int(n)+1), ["Développement limité autour du point indiqué."])
+
+def gaz(n,t,v):
+    return result(s.N(positive(n,"n")*s.Rational("8.31446261815324")*positive(t,"T")/positive(v,"V"),10),
+        ["Gaz parfait : PV = nRT ; T en K, V en m³, n en mol."],"Pa")
+
+def projectile(v,angle):
+    positive(v,"vitesse")
+    if angle.is_real is not True or not 0<angle<90: raise ValueError("Angle en degrés entre 0 et 90.")
+    g=s.Rational("9.80665"); theta=angle*s.pi/180
+    return result(s.simplify(v*v*s.sin(2*theta)/g),
+        ["Portée = v₀² sin(2θ)/g.", "Sol horizontal, même altitude au départ et à l'arrivée, sans frottements."],"m")
+
+def radioactif(n0,t,demi):
+    positive(n0,"N₀"); positive(demi,"demi-vie")
+    if t.is_nonnegative is not True: raise ValueError("Temps positif ou nul.")
+    return result(n0*2**(-t/demi), ["N(t) = N₀ × 2^(−t/t½).", "Temps et demi-vie dans la même unité."])
+
+def n_masse(m,molaire):
+    return result(positive(m,"m")/positive(molaire,"M"), ["n = m/M ; m en g, M en g/mol."],"mol")
+
+def avancement(coefficients,initial):
+    if not isinstance(coefficients,list) or not isinstance(initial,list) or len(coefficients)!=len(initial) or not 2<=len(initial)<=12:
+        raise ValueError("Deux listes de même taille (2 à 12 espèces).")
+    if any(getattr(x,"is_Integer",False) is not True or x==0 for x in coefficients) or not any(x>0 for x in coefficients) or not any(x<0 for x in coefficients):
+        raise ValueError("Coefficients entiers non nuls : négatifs pour réactifs, positifs pour produits.")
+    if any(getattr(x,"is_nonnegative",False) is not True for x in initial): raise ValueError("Quantités initiales positives ou nulles.")
+    maximum=min(n/(-a) for a,n in zip(coefficients,initial) if a<0)
+    final=[n+a*maximum for a,n in zip(coefficients,initial)]
+    limiting=[str(i+1) for i,(a,n) in enumerate(zip(coefficients,final)) if a<0 and n==0]
+    return result(f"ξmax = {maximum} mol ; réactifs limitants : {', '.join(limiting)}",
+        ["Réaction supposée totale ; coefficients fournis par l'utilisateur.", "nᵢ(ξ) = nᵢ,₀ + νᵢξ.", "ξmax = min(nᵢ,₀/|νᵢ|) pour les réactifs.", "Quantités finales (mol) : "+str(final)])
+
+def adn(sequence):
+    if not isinstance(sequence,str): raise ValueError("Séquence entre guillemets.")
+    seq="".join(sequence.upper().split())
+    if not seq or len(seq)>400 or set(seq)-set("ACGT"): raise ValueError("ADN : uniquement A, C, G, T (400 bases max.).")
+    comp=seq.translate(str.maketrans("ACGT","TGCA"))
+    gc=s.Rational(100*(seq.count("G")+seq.count("C")),len(seq))
+    return result(f"{len(seq)} bases ; GC = {float(gc):.2f} %",
+        ["Brin saisi 5′→3′ : "+seq,"Complément inverse 5′→3′ : "+comp[::-1],"ARN correspondant au brin codant : "+seq.replace("T","U")])
+
+def logistique(n0,k,r,t):
+    positive(n0,"N₀"); positive(k,"K")
+    if n0>k: raise ValueError("Dans ce modèle, N₀ ≤ K.")
+    return result(k/(1+(k/n0-1)*s.exp(-r*t)), ["N(t) = K/[1+(K/N₀−1)e^(−rt)]."])
+
 FUNCTIONS={
+    "suite_arith":suite_arith,"suite_geo":suite_geo,"stats":stats,"taylor":taylor,
+    "gaz":gaz,"projectile":projectile,"radioactif":radioactif,"n_masse":n_masse,
+    "avancement":avancement,"adn":adn,"logistique":logistique,
     "sin":s.sin,"cos":s.cos,"tan":s.tan,"asin":s.asin,"acos":s.acos,"atan":s.atan,
     "sqrt":s.sqrt,"exp":s.exp,"ln":s.log,"log":s.log,"abs":s.Abs,"factorial":s.factorial,
     "derivative":s.diff,"diff":s.diff,"integrate":integrate,"limit":s.limit,"sum":summation,
@@ -245,7 +320,17 @@ def selftest():
         assert "error" in json.loads(calculate_json(invalid)),invalid
     assert len(calculate("plot(x^2,x,-2,2)")["points"])==401
     assert abs(float(calculate('masse("Ca(OH)2")')["text"])-74.092)<0.001
-    return len(cases)+6
+    more = {"suite_arith(2,3,4)":"14","suite_geo(2,3,4)":"162",
+        "radioactif(80,6,2)":"10","n_masse(18,18)":"1",
+        "avancement([-2,-1,2],[4,1,0])":"ξmax = 1 mol ; réactifs limitants : 2",
+        'adn("ACGT")':"4 bases ; GC = 50.00 %","logistique(10,100,1,0)":"10"}
+    for expression, expected in more.items():
+        assert calculate(expression)["text"]==expected,expression
+    assert "<mfrac>" in calculate("1/3")["mathml"]
+    assert "moyenne = 2" in calculate("stats([1,2,3])")["text"]
+    assert float(calculate("gaz(1,300,1)")["text"])>2494
+    assert abs(float(calculate("projectile(10,45)")["text"])-10.19716)<0.001
+    return len(cases)+6+len(more)+4
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
