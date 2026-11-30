@@ -1,0 +1,39 @@
+# Scientific Calculator
+
+Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
+
+## Version 0.1 (expérimentale)
+
+- Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
+- Quatre espaces scientifiques et commandes spécialisées.
+- Graphiques de fonctions, historique local, annulation d'un calcul.
+- Base d'application web installable (PWA).
+
+## Lancer le projet
+
+Depuis la racine :
+
+```bash
+python -m http.server 8000 --directory docs
+```
+
+Ouvrir http://localhost:8000. Une connexion est nécessaire pour le premier chargement du moteur Python.
+
+## Tests
+
+```bash
+python -m pip install sympy==1.13.3
+python docs/engine.py
+```
+
+Voir [la documentation technique](docs/README.md) pour les limites et la publication.
+
+## Objectifs
+
+- Calcul exact et numérique, rendu mathématique, graphes 2D et 3D.
+- Analyse dimensionnelle, mécanique, ondes et simulations.
+- Stœchiométrie, titrages, réactions ioniques, molécules.
+- Génétique, biologie, écologie, géologie et physiologie.
+- Résolutions pédagogiques et tests de référence.
+
+Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des logiciels scientifiques professionnels.
