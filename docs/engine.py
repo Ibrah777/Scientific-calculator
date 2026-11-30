@@ -1085,7 +1085,7 @@ def interpret_fr(text):
     if m:
         if not m[2]: raise ValueError("Il manque la demi-vie de l'isotope. Exemple : âge avec 25 % et demi-vie de 5730 ans.")
         return f"datation(({nat_number(m[1])})/100,{nat_number(m[2])})"
-    m=match(r"(?:(?:calcule|calculer|donne)\s+)?(?:le\s+)?pH\s+(?:de|d'un acide fort de)\s+("+NAT_NUMBER+r")\s*mol/L")
+    m=match(r"(?:(?:calcule|calculer|donne)\s+)?(?:le\s+)?pH\s+(?:d'un acide fort de|d'une solution d'acide fort de)\s+("+NAT_NUMBER+r")\s*mol/L")
     if m: return f"ph_acide({nat_number(m[1])})"
     m=match(r"(?:(?:calcule|calculer|trouve)\s+)?(?:la\s+)?d[ée]riv[ée]e\s+(?:de\s+)?(.+?)(?:\s+par rapport [àa]\s+([A-Za-z]))?")
     if m:
@@ -1115,6 +1115,7 @@ def dispatch(text,mode="auto"):
     # En automatique, les phrases ont un préfixe suivi d'un espace ; les appels
     # de fonctions tels que convertir(...) gardent leur syntaxe habituelle.
     natural=mode=="francais" or (mode=="auto" and bool(re.match(r"^\s*(?:calcule|calculer|combien|donne|trouve|convertis|convertir|conversion|masse|la|le|l['’]|[âa]ge|datation|[ée]quilibre|[ée]quilibrer|croisement|traduis|traduire|traduction|transcris|transcrire|transcription|analyse|analyser|d[ée]riv[ée]e|primitive|une|int[ée]grale|r[ée]sous|r[ée]soudre|trace|tracer|repr[ée]sente|factorise|factoriser|d[ée]veloppe|d[ée]velopper|simplifie|simplifier|pH)(?:\s|['’])",text,re.I)))
+    if mode=="auto" and re.match(r"^\s*l[’\'](?:int[ée]grale|[âa]ge)\s",text,re.I): natural=True
     if not natural: return calculate(text)
     command=interpret_fr(text)
     value=calculate(command)
