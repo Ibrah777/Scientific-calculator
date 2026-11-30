@@ -20,6 +20,12 @@ subjects.maths.examples.push("resoudre(2*x+3,7,x)","resoudre(x^2-5*x+6,0,x)","de
 subjects.physique.examples.push('formule("ohm","I",[12,6])','formule("newton","m",[10,2])','formule("cinetique","v",[100,2])','formule("onde","lam",[343,440])');
 subjects.chimie.examples.push('formule("concentration","C",[1,2])','formule("dilution","V1",[0.1,0.01,1])');
 subjects.svt.examples.push('formule("debit_cardiaque","Q",[70,70])');
+const frenchExamples={
+  maths:["Calcule la dérivée de x² sin(x).","Résous 2x+3=7","Calcule l'intégrale de x^2 entre 0 et 3","Factorise x^2-5x+6","Trace sin(x) entre -3 et 3","Calcule 2,5 + 1,5"],
+  physique:["Convertis 250 km/h en m/s","Convertis 20 °C en K","Convertis 1 bar en Pa"],
+  chimie:["Équilibre la réaction H2 + O2 = H2O","Calcule la masse molaire de H2O","Calcule le pH d'un acide fort de 0,001 mol/L"],
+  svt:["Calcule le croisement génétique AaBb avec AaBb","Traduis ARN AUGGCUUAA","Analyse l'ADN ACGTGCTA","Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans"]
+};
 let worker,busy=false,ready=false,serial=0,pending=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
@@ -53,10 +59,14 @@ for(const [row,period] of periods.entries()){
 }
 function renderExamples(){
   const query=$("exampleSearch").value.toLowerCase().trim();
-  const filtered=subjects[activeSubject].examples.filter(example=>example.toLowerCase().includes(query));
+  const mode=$("inputMode").value;
+  const examples=mode==="francais"?frenchExamples[activeSubject]:mode==="commande"?subjects[activeSubject].examples:[...frenchExamples[activeSubject],...subjects[activeSubject].examples];
+  const normalize=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const filtered=examples.filter(example=>normalize(example).includes(normalize(query)));
   $("examples").replaceChildren(...filtered.map(example=>{const b=make("button",example);b.type="button";b.onclick=()=>{$("expression").value=example;$("expression").focus()};return b}));
 }
 $("exampleSearch").addEventListener("input",renderExamples);
+$("inputMode").addEventListener("change",()=>{const mode=$("inputMode").value;$("expression").placeholder=mode==="commande"?"derivative(x^3,x)":"Calcule la dérivée de x² sin(x)";renderExamples()});
 for(const [key,subject] of Object.entries(subjects)){const b=make("button",subject.name);b.dataset.key=key;b.onclick=()=>showSubject(key);$("subjects").append(b)}
 for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
   const b=make("button",token);b.type="button";b.onclick=()=>{const el=$("expression");el.setRangeText(token,el.selectionStart,el.selectionEnd,"end");el.focus()};$("keys").append(b)
@@ -73,7 +83,7 @@ function start(){
   };
   current.onerror=event=>{if(current!==worker)return;ready=false;busy=false;$("status").textContent="Erreur du moteur";showError(event.message);updateButtons()};
 }
-function showError(message){const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();Graph.clear()}
+function showError(message){showInterpretation(null);const p=make("p",message||"Calcul impossible.");p.className="error";$("result").replaceChildren(p);$("steps").replaceChildren();Graph.clear()}
 function mathNode(markup){
   if(!markup)return null;
   const parsed=new DOMParser().parseFromString('<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">'+markup+'</math>',"application/xml");
@@ -92,6 +102,7 @@ function mathNode(markup){
 }
 function display(result,expression){
   if(result.error){showError(result.error);return}
+  showInterpretation(result.interpreted);
   if($("learningMode").checked){
     Graph.clear();
     $("result").replaceChildren(make("p","Solution masquée. Essaie de résoudre le problème avant de consulter la correction."));
@@ -108,6 +119,7 @@ function display(result,expression){
   }
   renderSolution(result,expression);
 }
+function showInterpretation(command){const el=$("interpreted");el.hidden=!command;el.textContent=command?"Commande interprétée : "+command:""}
 function renderSolution(result,expression){
   const math=mathNode(result.mathml);
   if(math && math.textContent.trim()){
@@ -123,7 +135,7 @@ function renderSolution(result,expression){
   }
   const exportButton=make("button","Exporter la correction (.txt)");exportButton.type="button";exportButton.className="secondary";
   exportButton.onclick=()=>{
-    const report=["Exercice : "+expression,...(result.steps||[]).map((step,i)=>(i+1)+". "+step),"Résultat : "+result.text+(result.unit?" "+result.unit:""),...(result.checks||[]).map(check=>"Contrôle : "+check)].join("\n\n");
+    const report=["Exercice : "+expression,...(result.interpreted?["Commande : "+result.interpreted]:[]),...(result.steps||[]).map((step,i)=>(i+1)+". "+step),"Résultat : "+result.text+(result.unit?" "+result.unit:""),...(result.checks||[]).map(check=>"Contrôle : "+check)].join("\n\n");
     const url=URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="correction.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };$("steps").append(exportButton);
   for(const [label,tableData] of [["",result.table],["Échiquier de croisement",result.punnett]]){
@@ -139,7 +151,7 @@ function renderSolution(result,expression){
 function save(){try{localStorage.setItem("scientifique-history",JSON.stringify(history))}catch{}renderHistory()}
 function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
 $("clear").onclick=()=>{history=[];save()};
-$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression};$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending)};
+$("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
 showSubject("maths");renderHistory();start();
