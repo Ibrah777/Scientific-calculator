@@ -7,18 +7,28 @@ const subjects={
   svt:{name:"SVT",description:"Génétique des populations, croissance et microbiologie.",examples:["hardy(0.7)","croissance(100,0.2,5)","generation(100,8)","dilution_serie(1,1/10,3)","binomiale(4,1/4,2)"]}
 };
 subjects.maths.examples.push("curves([sin(x),cos(x)],x,-6,6)","intersection(x^2,1,x,-2,2)","tangente(x^2,x,1,-2,2)","surface(sin(x)*cos(y),x,y,-3,3,-3,3)","suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
+subjects.physique.description="Unités et dimensions, mécanique, circuits, optique, thermodynamique, relativité et quantique. Les modèles utilisent les unités SI sauf indication contraire.";
+subjects.physique.examples.push('convertir(90,"km/h","m/s")','dimension("N*m")','convertir(20,"degC","K")',"newton(2,3)","mrua(0,0,2,3)","pesanteur(2,10)","ressort(100,0.2)","pendule(1,9.81)","orbite(5.972e24,7e6)",'resistances([100,200],"serie")','resistances([100,200],"parallele")',"joule(10,2,3)","rc(1000,1e-6,5,0.001)","rlc(10,0.01,1e-6,1000)","snell(1,1.5,30)","lentille(0.1,-0.2)","photon(500e12)","chaleur(2,4200,10)","rendement(80,100)","lorentz(0.8*c)","energie_repos(1)","de_broglie(1e-24)");
 subjects.physique.examples.push("lancer(20,45)","gaz(1,300,1)","projectile(10,45)","radioactif(80,6,2)");
 subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
 subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
 let worker,busy=false,ready=false,serial=0,pending=null;
 let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+let activeSubject="maths";
 function showSubject(key){
+  activeSubject=key; $("exampleSearch").value="";
   const subject=subjects[key];
   $("subjectTitle").textContent=subject.name;$("description").textContent=subject.description;
   for(const button of $("subjects").children)button.setAttribute("aria-pressed",String(button.dataset.key===key));
-  $("examples").replaceChildren(...subject.examples.map(example=>{const b=make("button",example);b.type="button";b.onclick=()=>{$("expression").value=example;$("expression").focus()};return b}));
+  renderExamples();
 }
+function renderExamples(){
+  const query=$("exampleSearch").value.toLowerCase().trim();
+  const filtered=subjects[activeSubject].examples.filter(example=>example.toLowerCase().includes(query));
+  $("examples").replaceChildren(...filtered.map(example=>{const b=make("button",example);b.type="button";b.onclick=()=>{$("expression").value=example;$("expression").focus()};return b}));
+}
+$("exampleSearch").addEventListener("input",renderExamples);
 for(const [key,subject] of Object.entries(subjects)){const b=make("button",subject.name);b.dataset.key=key;b.onclick=()=>showSubject(key);$("subjects").append(b)}
 for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
   const b=make("button",token);b.type="button";b.onclick=()=>{const el=$("expression");el.setRangeText(token,el.selectionStart,el.selectionEnd,"end");el.focus()};$("keys").append(b)
