@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.6
+# Calculatrice scientifique — 0.7
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -112,3 +112,27 @@ Limites : pas d’auto-complétion des demi-réactions, acides polyprotiques, co
 | `potentiel_nernst(1,140,5)` | valence, concentrations interne/externe, température facultative K (310 par défaut) → mV |
 
 Ces modèles servent à l'apprentissage ; pas de diagnostic ni de prédiction clinique. Le code génétique standard ne couvre pas toutes les exceptions mitochondriales ; pas d'alignement automatique ni de prédiction de structure protéique. Les graphes utilisent les données précalculées.
+
+## Moteur pédagogique (0.7)
+
+| Commande | Fonction |
+|---|---|
+| `resoudre(2*x+3,7,x)` | équation réelle polynomiale de degré 0, 1 ou 2 |
+| `resoudre(x^2-5*x+6,0,x)` | discriminant, solutions et contrôle par substitution |
+| `deriver_detail(sin(x)*x,x)` | règles somme, produit, puissance constante et compositions usuelles |
+| `primitive_detail(3*x^2,x)` | primitive polynomiale, avec rappel de la constante arbitraire |
+| `systeme_detail([[2,1],[1,-1]],[5,1])` | Gauss-Jordan, systèmes carrés jusqu’à 5 inconnues |
+| `verifier(x^2-4,2,x)` | contrôle d’un candidat pour une expression égale à zéro |
+| `verifier((x+1)^2,x^2+2*x+1)` | comparaison symbolique sur le domaine commun |
+| `formule("ohm","I",[12,6])` | isolation de la grandeur cible, valeurs et unités, contrôle |
+
+Pour `formule`, saisir les valeurs des variables restantes dans l'ordre suivant (en omettant la cible) :
+- ohm : U (V), R (ohm), I (A)
+- newton : F (N), m (kg), a (m/s²)
+- cinetique : E (J), m (kg), v (m/s, norme)
+- concentration : C (mol/L), n (mol), V (L)
+- dilution : C1 (mol/L), V1 (L), C2 (mol/L), V2 (L)
+- onde : v (m/s), f (Hz), lam (m)
+- debit_cardiaque : Q (L/min), FC (1/min), VES (mL)
+
+Le mode apprentissage masque le résultat jusqu’au clic sur « Afficher la correction ». Les commandes pédagogiques offrent des indices propres à la méthode ; les autres utilisent des indices génériques. L’export texte contient les étapes et contrôles disponibles, pas les graphiques. Ce système n’est pas un correcteur universel de copies, ni un moteur de démonstration général. La simplification symbolique ne préserve pas nécessairement les restrictions de domaine présentes dans l’entrée ; ne pas utiliser ces vérifications pour conclure à l’identité des domaines de définition.
