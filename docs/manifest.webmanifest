@@ -29,6 +29,10 @@
     {
       "name": "Guide scientifique",
       "url": "guide.html"
+    },
+    {
+      "name": "Référentiel scientifique",
+      "url": "knowledge.html"
     }
   ]
 }
