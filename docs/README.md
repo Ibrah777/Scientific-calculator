@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 1.8 Alpha
+# Calculatrice scientifique — 1.9 Alpha
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -350,3 +350,21 @@ Les séquences sont courtes (400 caractères au plus, et limite globale de saisi
 Ouvrir [knowledge.html](knowledge.html). 173 fiches : 13 constantes, 8 planètes, 118 éléments (symboles, noms français et numéros atomiques), 24 formules et 10 molécules. Sources BIPM, NIST CODATA 2022, NASA NSSDCA, CIAAW 2024, OpenStax et PubChem. Les fiches sont un index pédagogique, pas une base exhaustive ; 84 masses atomiques abrégées nominales CIAAW 2024 sont incluses ; consulter CIAAW pour les incertitudes et les cas sans masse standard. Le moteur historique utilise encore ses propres valeurs arrondies. Les données mesurées et arrondies sont nominales. Recherche et données locales, références externes consultables en ligne.
 
 Commandes : `constante("G")`, `planete("Mars")`, `planete("Terre","gravite")`. Champs : masse (kg), diametre (km), densite (kg/m³), gravite (m/s²), periode (jours), distance (km). Le lien d'une fiche préremplit une commande, sans exécution automatique. Le moteur conserve ses symboles historiques (e = nombre d'Euler, notamment). Tests : `node tests/knowledge.test.js`.
+
+## Solveur d'énoncés (1.9)
+
+En mode automatique ou français : `Calcule la vitesse en km/h ; distance = 150 km ; durée = 2 h`. En mode commande : `probleme("Calcule la force ; masse = 500 g ; acceleration = 4 m/s^2")`.
+
+Le moteur extrait les grandeurs explicitement étiquetées, convertit leurs unités, construit une chaîne bornée de relations (22 règles), présente les substitutions et vérifie les relations dont toutes les données sont renseignées. Les résultats peuvent être convertis dans une unité demandée. Les modèles sont scalaires et supposent les conditions pédagogiques des relations : vitesse moyenne, vitesse constante si utilisée pour l'énergie cinétique, circuit continu idéal, chaleur sans changement de phase. Pas de résolution générale des contraintes ni de choix de modèle à partir d'une situation ambiguë.
+
+Exemples :
+- Calcule l’énergie électrique ; tension = 12 V ; résistance = 6 ohm ; durée = 2 min
+- Calcule la concentration ; masse soluté = 18 g ; soluté = H2O ; volume = 1 L
+- Quel est le poids d’un objet de 10 kg sur Mars ?
+- Une voiture parcourt 150 km en 2 h. Quelle est sa vitesse moyenne en km/h ?
+- Une résistance de 2 kohm est soumise à une tension de 12 V. Quelle est l'intensité en mA ?
+- Quelle est la gravité sur Mars ?
+
+Catalogue des grandeurs : masse, vitesse, acceleration, force, poids, gravite, distance, duree, energie cinetique, tension, resistance, intensite, puissance, energie electrique, quantite de matiere, volume, concentration, masse molaire, masse solute, frequence, longueur d'onde, masse volumique, volume objet, chaleur, capacite thermique massique, variation de temperature. Les accents sont facultatifs. Les unités restent sensibles à la casse. Les données nommées issues de la NASA et du moteur de masse molaire sont des valeurs nominales, pas des mesures exactes.
+
+Les formulations libres sont reconnues seulement par des gabarits explicites. Le solveur n'est ni un LLM, ni un moteur de compréhension universelle, ni un outil de validation de dimensionnement professionnel. Il ne garantit pas de découvrir toutes les contradictions indirectes, ne traite pas les incertitudes automatiquement, et ne doit pas être utilisé pour des modèles non couverts. Les tests Python complets restent un prérequis à la stabilisation.
