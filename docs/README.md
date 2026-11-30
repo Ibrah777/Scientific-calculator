@@ -1,4 +1,4 @@
-# Calculatrice scientifique — 0.1
+# Calculatrice scientifique — 0.2
 
 Interface web en français, indépendante de la calculatrice console C# existante.
 
@@ -30,6 +30,6 @@ Pour GitHub Pages, sélectionner la branche main et le dossier /docs dans Settin
 - Entrée structurée, point décimal, multiplication explicite et radians.
 - Chimie : éléments courants, espèces neutres, pas encore d'ions ni d'hydrates.
 - Graphes échantillonnés : pas de tracé implicite, zoom ni intersections pour l'instant.
-- Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ni de rendu LaTeX.
-- Conversion dimensionnelle, tableaux d'avancement, statistiques, génétique mendélienne, géologie et physiologie à développer.
+- Résultats symboliques et étapes pour les fonctions pédagogiques dédiées ; pas encore de démonstration automatique générale ; rendu MathML natif avec accès au LaTeX et au texte lorsque disponible.
+- Conversion dimensionnelle, tableaux d'avancement nommés, statistiques avancées, génétique mendélienne, géologie et physiologie à développer.
 - Le mode hors connexion et l'installation doivent être testés sur de vrais appareils.
