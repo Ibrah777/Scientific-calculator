@@ -2,10 +2,11 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 1.8 Alpha (validation en cours)
+## Version 1.9 Alpha (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
+- Solveur d’énoncés contrôlés : données étiquetées avec unités, 22 relations, résolution en chaîne, données planétaires et masses molaires, phrases complètes limitées.
 - Référentiel scientifique local : 173 fiches, recherche, sources, constantes, planètes, éléments, formules et molécules ; transfert vers la calculatrice.
 - Bio-informatique et géophysique : alignements global/local, ORF, peptides, k-mers, SIR/SEIR, Lotka-Volterra, datation père-fille, sismologie, flux thermique et équilibre radiatif.
 - Chimie organique : lecteur SMILES neutre limité, groupes fonctionnels, formules brutes, schémas de connectivité, solubilité, Gibbs, Van’t Hoff, Arrhenius et cinétique d’ordres 0–2.
@@ -61,4 +62,4 @@ Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des lo
 
 ## Validation avant version stable
 
-La version 1.7 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
+La version 1.9 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
