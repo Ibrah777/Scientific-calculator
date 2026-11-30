@@ -10,6 +10,8 @@ subjects.maths.examples.push("curves([sin(x),cos(x)],x,-6,6)","intersection(x^2,
 subjects.physique.description="Unités et dimensions, mécanique, circuits, optique, thermodynamique, relativité et quantique. Les modèles utilisent les unités SI sauf indication contraire.";
 subjects.physique.examples.push('convertir(90,"km/h","m/s")','dimension("N*m")','convertir(20,"degC","K")',"newton(2,3)","mrua(0,0,2,3)","pesanteur(2,10)","ressort(100,0.2)","pendule(1,9.81)","orbite(5.972e24,7e6)",'resistances([100,200],"serie")','resistances([100,200],"parallele")',"joule(10,2,3)","rc(1000,1e-6,5,0.001)","rlc(10,0.01,1e-6,1000)","snell(1,1.5,30)","lentille(0.1,-0.2)","photon(500e12)","chaleur(2,4200,10)","rendement(80,100)","lorentz(0.8*c)","energie_repos(1)","de_broglie(1e-24)");
 subjects.physique.examples.push("lancer(20,45)","gaz(1,300,1)","projectile(10,45)","radioactif(80,6,2)");
+subjects.chimie.description="Équilibrage moléculaire et ionique, hydrates, composition, avancement, titrages, équilibres et cinétique. Concentrations en mol/L sauf indication.";
+subjects.chimie.examples.push('element("Fe")','composition("CuSO4·5H2O")','equilibre("Fe[2+]=Fe[3+]+e[-]")','equilibre("MnO4[-]+H[+]+e[-]=Mn[2+]+H2O")','avancement_chimie("H2+O2=H2O",[4,1,0])',"concentration(0.1,0.5)","beer_lambert(100,1,0.01)","conductivite([0.005,0.007],[10,10])","ph_acide(0.1,4.76)","ph_base(0.01)","tampon(4.76,0.1,0.1)","titrage(0.1,20,0.1,20)","titrage(0.1,20,0.1,20,4.76)","quotient([-1,1],[0.2,0.4],3)","nernst(0.77,1,0.1)","ordre1(0.1,0.02,50)");
 subjects.chimie.examples.push("n_masse(18,18)","avancement([-2,-1,2],[4,1,0])");
 subjects.svt.examples.push('adn("ACGTGCTA")',"logistique(10,100,1,4)","radioactif(80,6,2)");
 let worker,busy=false,ready=false,serial=0,pending=null;
@@ -17,11 +19,31 @@ let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-his
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 let activeSubject="maths";
 function showSubject(key){
-  activeSubject=key; $("exampleSearch").value="";
+  activeSubject=key; $("exampleSearch").value=""; $("periodicPanel").hidden=key!=="chimie";
   const subject=subjects[key];
   $("subjectTitle").textContent=subject.name;$("description").textContent=subject.description;
   for(const button of $("subjects").children)button.setAttribute("aria-pressed",String(button.dataset.key===key));
   renderExamples();
+}
+const symbols="H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
+const periods=[
+  ["H",...Array(16).fill(""),"He"],
+  ["Li","Be",...Array(10).fill(""),"B","C","N","O","F","Ne"],
+  ["Na","Mg",...Array(10).fill(""),"Al","Si","P","S","Cl","Ar"],
+  symbols.slice(18,36),symbols.slice(36,54),
+  ["Cs","Ba","*La",...symbols.slice(71,86)],
+  ["Fr","Ra","*Ac",...symbols.slice(103,118)],
+  ["","",...symbols.slice(56,71),""],
+  ["","",...symbols.slice(88,103),""]
+];
+for(const [row,period] of periods.entries()){
+  for(const [col,symbol] of period.entries()){
+    if(!symbol)continue;
+    const button=make("button",symbol);button.type="button";button.style.gridRow=String(row+1);button.style.gridColumn=String(col+1);
+    if(symbol.startsWith("*")){button.disabled=true;button.textContent=symbol==="*La"?"57–71":"89–103"}
+    else {button.prepend(make("small",String(symbols.indexOf(symbol)+1)));button.setAttribute("aria-label",symbol+" numéro atomique "+(symbols.indexOf(symbol)+1));button.onclick=()=>{$("expression").value='element("'+symbol+'")';$("expression").focus()}}
+    $("periodicTable").append(button);
+  }
 }
 function renderExamples(){
   const query=$("exampleSearch").value.toLowerCase().trim();
@@ -73,6 +95,11 @@ function display(result,expression){
   }else $("result").replaceChildren(make("pre",result.pretty+(result.unit?" "+result.unit:"")));
   $("steps").replaceChildren();
   if(result.steps?.length){const list=make("ol","");for(const step of result.steps)list.append(make("li",step));$("steps").append(make("h3","Méthode"),list)}
+  if(result.table && Array.isArray(result.table.headers) && Array.isArray(result.table.rows)){
+    const wrap=make("div","");wrap.className="result-table";const table=make("table",""),head=make("thead",""),tr=make("tr","");
+    for(const header of result.table.headers){const th=make("th",header);th.scope="col";tr.append(th)}head.append(tr);table.append(head);
+    const body=make("tbody","");for(const row of result.table.rows){const r=make("tr","");for(const value of row)r.append(make("td",String(value)));body.append(r)}table.append(body);wrap.append(table);$("result").append(wrap);
+  }
   Graph.set(result);
   history.unshift({expression,text:result.text.slice(0,500)});history=history.slice(0,40);save();
 }
