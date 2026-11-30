@@ -1346,7 +1346,7 @@ def points_critiques(expr,variables):
     p=s.Poly(expr,*vs)
     if p.total_degree()>4 or any(v.is_Rational is not True for v in p.coeffs()): raise ValueError("Polynôme à deux variables, coefficients rationnels, degré maximal 4.")
     grad=[s.diff(expr,v) for v in vs]
-    roots=s.solve_poly_system(grad,*vs)
+    roots=s.solve_poly_system(grad,*vs,strict=True)
     if roots is None: raise ValueError("Ensemble des points critiques non déterminé.")
     h=s.hessian(expr,vs);rows=[]
     for root in roots:
@@ -1355,7 +1355,7 @@ def points_critiques(expr,variables):
         subs=dict(zip(vs,root));hv=h.subs(subs);det=s.simplify(hv.det());first=s.simplify(hv[0,0])
         kind="Minimum local strict" if det.is_positive and first.is_positive else "Maximum local strict" if det.is_positive and first.is_negative else "Point selle" if det.is_negative else "Test hessien non concluant"
         rows.append([str(tuple(root)),str(s.simplify(expr.subs(subs))),str(det),kind])
-    out=result(f"{len(rows)} point(s) critique(s) réel(s) trouvé(s)",["Résoudre ∇f = 0, puis examiner le déterminant de la hessienne et sa première diagonale.","Classification locale uniquement ; un test dégénéré ne conclut pas.","La résolution polynomiale symbolique peut rester incomplète pour certains systèmes."])
+    out=result(f"{len(rows)} point(s) critique(s) réel(s) trouvé(s)",["Résoudre ∇f = 0, puis examiner le déterminant de la hessienne et sa première diagonale.","Classification locale uniquement ; un test dégénéré ne conclut pas.","Le solveur exige un ensemble fini calculable en forme exacte ; sinon le calcul est interrompu."])
     out["table"]={"headers":["Point","f","det(H)","Classification"],"rows":rows}
     return out
 
