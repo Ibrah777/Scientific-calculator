@@ -3,7 +3,7 @@ const Graph=(()=>{
   const canvas=document.getElementById("graph"),ctx=canvas.getContext("2d");
   const controls=document.getElementById("graphControls"),legend=document.getElementById("graphLegend"),readout=document.getElementById("graphReadout");
   const palette=["#a9b9ff","#f7a963","#7edbc3","#ed9dce","#e3d879"];
-  let data=null,view=null,initial=null,az=.65,el=.7,drag=null,frame=0,progress=1;
+  let data=null,view=null,initial=null,az=.65,el=.7,drag=null,frame=0,progress=1,solid=true;
   const w=canvas.width,h=canvas.height,p=50;
   function clear(){cancelAnimationFrame(frame);frame=0;data=null;drag=null;canvas.hidden=true;controls.hidden=true;legend.replaceChildren();if(readout)readout.textContent=""}
   function set(result){
@@ -12,7 +12,7 @@ const Graph=(()=>{
     if(!curves.length&&!result.surface)return;
     data={curves,mesh:result.surface,markers:result.markers||[],scatter:result.scatter||[],equalAxes:!!result.equalAxes,animated:!!result.animation};
     canvas.hidden=false;controls.hidden=false;az=.65;el=.7;progress=1;
-    document.getElementById("replay").hidden=!data.animated;
+    document.getElementById("replay").hidden=!data.animated;surfaceMode.hidden=!data.mesh;
     if(!data.mesh){
       const all=curves.flatMap(c=>c.points).concat(data.scatter,data.markers).filter(p=>Array.isArray(p)&&Number.isFinite(p[0]));
       const xs=all.map(p=>p[0]).filter(Number.isFinite),ys=all.map(p=>p[1]).filter(Number.isFinite);
@@ -47,8 +47,22 @@ const Graph=(()=>{
     const normalize=(v,min,max)=>max===min?0:2*(v-min)/(max-min)-1;
     function vertex(i,j){const z=m.z[j][i];return Number.isFinite(z)?project(normalize(m.x[i],m.x[0],m.x.at(-1)),normalize(m.y[j],m.y[0],m.y.at(-1)),normalize(z,low,high)):null}
     function line(indices,color){ctx.strokeStyle=color;ctx.beginPath();let active=false;for(const [i,j] of indices){const v=vertex(i,j);if(!v){active=false;continue}if(active)ctx.lineTo(...v);else ctx.moveTo(...v);active=true}ctx.stroke()}
-    for(let j=0;j<m.y.length;j++)line(m.x.map((_,i)=>[i,j]),"#a9b9ff");
-    for(let i=0;i<m.x.length;i++)line(m.y.map((_,j)=>[i,j]),"#7edbc3");
+    if(solid){
+      const faces=[];
+      for(let j=0;j<m.y.length-1;j++)for(let i=0;i<m.x.length-1;i++){
+        const corners=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],projected=corners.map(([a,b])=>vertex(a,b));
+        if(projected.some(v=>!v))continue;
+        let depth=0,average=0;
+        for(const [a,b] of corners){const x=normalize(m.x[a],m.x[0],m.x.at(-1)),y=normalize(m.y[b],m.y[0],m.y.at(-1)),z=normalize(m.z[b][a],low,high);depth+=(x*Math.sin(az)+y*Math.cos(az))*Math.cos(el)+z*Math.sin(el);average+=z}
+        faces.push({points:projected,depth:depth/4,level:(average/4+1)/2});
+      }
+      faces.sort((a,b)=>a.depth-b.depth);
+      for(const face of faces){ctx.beginPath();face.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle="hsl("+(210-55*face.level)+" 54% "+(28+43*face.level)+"%)";ctx.fill();ctx.strokeStyle="rgba(13,22,32,.38)";ctx.lineWidth=.65;ctx.stroke()}
+      ctx.lineWidth=1;
+    }else{
+      for(let j=0;j<m.y.length;j++)line(m.x.map((_,i)=>[i,j]),"#a9b9ff");
+      for(let i=0;i<m.x.length;i++)line(m.y.map((_,j)=>[i,j]),"#7edbc3");
+    }
     ctx.fillStyle="#a9b5cf";ctx.fillText("x : "+m.x[0]+" à "+m.x.at(-1),12,20);ctx.fillText("y : "+m.y[0]+" à "+m.y.at(-1),12,38);ctx.fillText("z : "+low.toPrecision(4)+" à "+high.toPrecision(4),12,56);
   }
   function zoom(f){if(!data)return;if(data.mesh){view.scale=Math.max(.2,Math.min(5,view.scale/f))}else{const {xmin,xmax,ymin,ymax}=view,cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;const dx=(xmax-xmin)*f/2,dy=(ymax-ymin)*f/2;if(dx<1e-12||dy<1e-12||dx>1e14||dy>1e14)return;view={xmin:cx-dx,xmax:cx+dx,ymin:cy-dy,ymax:cy+dy}}render()}
@@ -66,6 +80,7 @@ const Graph=(()=>{
   document.getElementById("graphReset").onclick=reset;
   document.getElementById("replay").onclick=replay;
   document.getElementById("graphExport").onclick=()=>{if(!data)return;canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="graphique.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},"image/png")};
+  const surfaceMode=document.createElement("button");surfaceMode.type="button";surfaceMode.textContent="Surface / maillage";surfaceMode.hidden=true;surfaceMode.setAttribute("aria-pressed","true");surfaceMode.onclick=()=>{solid=!solid;surfaceMode.setAttribute("aria-pressed",String(solid));render()};controls.append(surfaceMode);
   const csv=document.createElement("button");csv.type="button";csv.textContent="CSV";csv.onclick=()=>{if(!data)return;const rows=data.mesh?[["x","y","z"],...data.mesh.y.flatMap((y,j)=>data.mesh.x.map((x,i)=>[x,y,data.mesh.z[j][i]??""]))]:[["serie","x","y"],...data.curves.flatMap((c,i)=>c.points.map(([x,y])=>[i+1,x,y??""])),...data.scatter.map(([x,y])=>["observations",x,y])];const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="graphique.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};controls.append(csv);
   return {set,clear};
 })();
