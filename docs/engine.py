@@ -2298,10 +2298,12 @@ def selftest():
     assert s.simplify(parse(calculate("poiseuille(8,1,1,1)")["text"])-s.pi)==0
     assert abs(float(parse(calculate("champ_electrique(1,1)")["text"]))-8.9875517923e9)<1e-3
     assert float(parse(calculate("puits_quantique(1,1,1)")["text"]))>0
+    assert calculate("coulomb(1,-1,1)")["text"]=="-89875517923/10"
+    assert s.simplify(parse(calculate("vis_viva(100000000000,1,1)")["text"])-s.sqrt(s.Rational("6.67430")))==0
     for invalid in ["circuit_noeuds(3,[[1,0,10]],[[1,0,10]],[])","circuit_noeuds(2,[],[[1,0,1],[1,0,2]],[])","circuit_noeuds(2,[[1,0,0]],[],[])","carnot(300,600)","energie_relativiste(1,c)","propagation(1/x,[x],[0],[1])"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     smoke_test()
-    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+11
+    return len(cases)+6+len(more)+10+len(physics)+4+len(chemistry)+13+len(biology)+12+len(lessons)+7+len(natural_cases)+7+8+6+3+len(advanced)+11+len(numerical)+len(approximate)+12+len(multi)+16+len(geometry)+9+len(advanced_physics)+13
 
 if __name__=="__main__":
     print(f"{selftest()} vérifications réussies.")
