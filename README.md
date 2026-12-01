@@ -2,10 +2,11 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
-## Version 4.0 RC1 (validation en cours)
+## Version 5.0 RC1 (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.
 - Quatre espaces scientifiques et commandes spécialisées.
+- Laboratoire avancé : 26 expériences, comparaison de scénarios, sauvegarde locale, import/export JSON, PNG et CSV ; intégration orbitale, collision, amortissement, diffraction, thermodynamique, chimie et SVT.
 - Entraînement : 20 familles dans les quatre disciplines, variantes, indices, correction numérique avec unités et polynômes, statistiques locales. Solveur rationnel avec domaine, systèmes linéaires et quadratiques, stœchiométrie massique, multi-objectifs.
 - Atelier scientifique : composition guidée d’équations, circuits par branches et molécules par atomes/liaisons ; export CSV et contrôle clavier des graphes, impression PDF des notebooks.
 - Notebooks scientifiques : cellules texte/calcul, variables exactes, exécution séquentielle, graphiques et tableaux, bibliothèque locale et import/export JSON/TXT.
@@ -65,4 +66,4 @@ Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des lo
 
 ## Validation avant version stable
 
-La version 4.0 RC1 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
+La version 5.0 RC1 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
