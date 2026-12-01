@@ -64,11 +64,13 @@ const LabModels=(()=>{
       return {series:[series("Proies",prey),series("Prédateurs",pred)],metrics:[metric("Équilibre proies",c/d,""),metric("Équilibre prédateurs",a/b,"")]};
     }}
   };
+  const advanced=typeof AdvancedLab!=="undefined"?AdvancedLab:require("./lab-advanced.js");
+  Object.assign(models,advanced.models);
   function evaluate(key,values){
-    const m=models[key];
+    const m=Object.hasOwn(models,key)?models[key]:null;
     if(!m||!Array.isArray(values)||values.length!==m.params.length||values.some((v,i)=>!Number.isFinite(v)||v<m.params[i].min-1e-9||v>m.params[i].max+1e-9))throw Error("Paramètres hors limites.");
     const result=m.run(values);
-    if(result.series.some(s=>s.points.some(([x,y])=>!Number.isFinite(x)||(y!==null&&!Number.isFinite(y)))))throw Error("Résultat numérique non fini.");
+    if(result.metrics.some(m=>typeof m.value==="number"&&!Number.isFinite(m.value))||result.series.some(s=>s.points.some(([x,y])=>!Number.isFinite(x)||(y!==null&&!Number.isFinite(y)))))throw Error("Résultat numérique non fini.");
     return result;
   }
   return {models,evaluate,ph};
