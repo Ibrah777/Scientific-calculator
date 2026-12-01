@@ -4,7 +4,7 @@ const root=path.join(__dirname,"..","docs");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const manifest=JSON.parse(read("manifest.webmanifest"));
 const pages=["index.html","lab.html","guide.html","knowledge.html","notebook.html","studio.html","exercices.html"];
-const js=["app.js","worker.js","graph.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js","knowledge-data.js","knowledge.js","knowledge-ui.js","notebook-model.js","notebook.js","studio-model.js","studio.js","exercise-model.js","exercise.js"];
+const js=["app.js","worker.js","graph.js","lab-advanced.js","lab-scenarios.js","lab-models.js","lab.js","sw.js","pwa.js","molecule.js","knowledge-data.js","knowledge.js","knowledge-ui.js","notebook-model.js","notebook.js","studio-model.js","studio.js","exercise-model.js","exercise.js"];
 let checks=0;
 function test(name,fn){fn();checks++;console.log("OK "+name)}
 for(const name of js)test("Syntaxe "+name,()=>new vm.Script(read(name),{filename:name}));
