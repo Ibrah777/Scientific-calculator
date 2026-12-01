@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id),{models,evaluate}=LabModels;
   const canvas=$("labCanvas"),ctx=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
   const colors=["#a9b9ff","#f7a963","#7edbc3","#ed9dce"],margin={l:78,r:28,t:22,b:70};
-  let key="pendule",subject="Physique",values=[],data=null,frame=0,cursor=null,transform=null,reference=null,currentData=null,saved=[];
+  let key="pendule",subject="Physique",values=[],data=null,frame=0,cursor=null,transform=null,reference=null,currentData=null,referenceData=null,saved=[];
   const S=LabScenarios;
   try{saved=S.load(JSON.parse(localStorage.getItem(S.key)||"[]"),models,evaluate)}catch{}
   const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
@@ -27,11 +27,11 @@
     }));update();
   }
   function update(){
-    try{currentData=evaluate(key,values);data=reference?S.overlay(currentData,evaluate(key,reference.values)):currentData;$("labError").hidden=true}
+    try{currentData=evaluate(key,values);referenceData=reference?evaluate(key,reference.values):null;data=referenceData?S.overlay(currentData,referenceData):currentData;$("labError").hidden=true}
     catch(e){data=null;currentData=null;$("labError").hidden=false;$("labError").textContent=e.message}
     $("labCompare").textContent=reference?"Comparaison : "+reference.title+" (courbes pointillées)"+(data?.parametric?" · trajectoires cartésiennes":""):"";
     $("labClearReference").disabled=!reference;
-    $("labMetrics").replaceChildren(...(currentData?.metrics||[]).map(m=>{const box=make("div","");box.className="lab-metric";box.append(make("span",m.name),make("strong",fmt(m.value)+(m.unit?" "+m.unit:"")));if(reference){const old=evaluate(key,reference.values).metrics.find(a=>a.name===m.name);if(old)box.append(make("span","Réf. : "+fmt(old.value)+(old.unit?" "+old.unit:"")))}return box}));
+    $("labMetrics").replaceChildren(...(currentData?.metrics||[]).map(m=>{const box=make("div","");box.className="lab-metric";box.append(make("span",m.name),make("strong",fmt(m.value)+(m.unit?" "+m.unit:"")));if(reference){const old=referenceData?.metrics.find(a=>a.name===m.name);if(old)box.append(make("span","Réf. : "+fmt(old.value)+(old.unit?" "+old.unit:"")))}return box}));
     $("labLegend").replaceChildren(...(data?.series||[]).map((s,i)=>{const el=make("span",(s.reference?"┄ ":"● ")+s.name);el.style.color=colors[(s.reference?i-currentData.series.length:i)%colors.length];return el}));
     $("labPlay").disabled=!!data?.parametric;
     draw();
@@ -53,7 +53,7 @@
     data.series.forEach((s,i)=>{ctx.strokeStyle=colors[(s.reference?i-currentData.series.length:i)%colors.length];ctx.setLineDash(s.reference?[8,6]:[]);ctx.lineWidth=s.reference?1.8:2.5;ctx.beginPath();let active=false;for(const [x,y] of s.points){if(!Number.isFinite(y)){active=false;continue}if(active)ctx.lineTo(X(x),Y(y));else ctx.moveTo(X(x),Y(y));active=true}ctx.stroke()});ctx.setLineDash([]);
     ctx.fillStyle="#fff";for(const [x,y] of data.markers||[]){ctx.beginPath();ctx.arc(X(x),Y(y),5,0,Math.PI*2);ctx.fill()}
     const readings=[];
-    if(cursor!==null&&!data.parametric){ctx.strokeStyle="#ffffff99";ctx.beginPath();ctx.moveTo(X(cursor),margin.t);ctx.lineTo(X(cursor),bottom);ctx.stroke();for(const [i,s] of data.series.entries()){const point=s.points.reduce((a,b)=>Math.abs(a[0]-cursor)<=Math.abs(b[0]-cursor)?a:b);if(!Number.isFinite(point[1]))continue;ctx.fillStyle=colors[i%colors.length];ctx.beginPath();ctx.arc(X(point[0]),Y(point[1]),5,0,Math.PI*2);ctx.fill();readings.push(s.name+" : "+fmt(point[1]))}}
+    if(cursor!==null&&!data.parametric){ctx.strokeStyle="#ffffff99";ctx.beginPath();ctx.moveTo(X(cursor),margin.t);ctx.lineTo(X(cursor),bottom);ctx.stroke();for(const [i,s] of data.series.entries()){const point=s.points.reduce((a,b)=>Math.abs(a[0]-cursor)<=Math.abs(b[0]-cursor)?a:b);if(!Number.isFinite(point[1]))continue;ctx.fillStyle=colors[(s.reference?i-currentData.series.length:i)%colors.length];ctx.beginPath();ctx.arc(X(point[0]),Y(point[1]),5,0,Math.PI*2);ctx.fill();readings.push(s.name+" : "+fmt(point[1]))}}
     ctx.restore();$("labReadout").textContent=data.parametric?"Trajectoire cartésienne ; axes à échelle identique.":cursor===null?"Sélectionne un point du graphique pour lire les valeurs.":"x ≈ "+fmt(cursor)+" · "+readings.join(" · ");
   }
   canvas.addEventListener("pointerdown",e=>{if(!transform||data?.parametric)return;stop();const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width;const f=Math.max(0,Math.min(1,(x-margin.l)/transform.dx));cursor=transform.xmin+f*(transform.xmax-transform.xmin);draw()});
