@@ -71,8 +71,8 @@ const AdvancedLab=(()=>{
  }},
  arrhenius_compare:{title:"Température et vitesse de réaction",subject:"Chimie",formula:"k = A exp(−Ea/RT) ; C = C₀ exp(−kt)",note:"Réaction irréversible du premier ordre, deux températures constantes, même facteur préexponentiel et énergie d’activation.",x:"Temps (s)",y:"Concentration relative C/C₀",params:[p("Énergie d’activation","kJ/mol",20,80,5,50),p("log₁₀(A / s⁻¹)","",3,10,1,7),p("Température 1","K",280,400,5,300),p("Température 2","K",280,400,5,340)],run:([ea,A,t1,t2])=>{
    const k=t=>10**A*Math.exp(-ea*1000/(8.31446261815324*t)),a=k(t1),b=k(t2),end=5/Math.min(a,b);
-   // Logarithmic range is avoided here: the faster curve may be under-resolved.
-   return {series:[series("Température 1",sample(end,t=>Math.exp(-a*t))),series("Température 2",sample(end,t=>Math.exp(-b*t)))],metrics:[metric("k à T1",a,"s⁻¹"),metric("k à T2",b,"s⁻¹"),metric("Rapport k2/k1",b/a),metric("Demi-vie T1",Math.log(2)/a,"s"),metric("Demi-vie T2",Math.log(2)/b,"s")]};
+   const times=[...new Set([...sample(end,t=>t).map(p=>p[0]),...sample(5/Math.max(a,b),t=>t).map(p=>p[0])])].sort((a,b)=>a-b);
+   return {series:[series("Température 1",times.map(t=>[t,Math.exp(-a*t)])),series("Température 2",times.map(t=>[t,Math.exp(-b*t)]))],metrics:[metric("k à T1",a,"s⁻¹"),metric("k à T2",b,"s⁻¹"),metric("Rapport k2/k1",b/a),metric("Demi-vie T1",Math.log(2)/a,"s"),metric("Demi-vie T2",Math.log(2)/b,"s")]};
  }},
  derive_genetique:{title:"Dérive génétique de Wright-Fisher",subject:"SVT",formula:"Xₜ₊₁ ∼ Binomiale(2N, pₜ)",note:"Population diploïde finie, générations non chevauchantes, accouplement aléatoire, sans sélection, mutation ni migration. Quatre trajectoires fictives reproductibles.",x:"Générations",y:"Fréquence allélique A",params:[p("Population diploïde","",10,200,10,50),p("Fréquence initiale","",.1,.9,.05,.5),p("Générations","",20,200,10,100),p("Graine aléatoire","",1,1000,1,42)],run:([n,initial,gens,seed])=>{
    if(![n,gens,seed].every(Number.isInteger))throw Error("Effectifs, générations et graine entiers.");
