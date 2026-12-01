@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
     await page.locator("#labLoad").click();
     assert.equal(await page.locator("#lab-param-4").inputValue(),"0.8");
     const dl=page.waitForEvent("download");await page.locator("#labCSV").click();assert.equal((await dl).suggestedFilename(),"collision.csv");
-    await page.reload();assert.match(await page.locator("#labSaved").innerText(),/Choc de référence/);
+    await page.reload();await page.locator(".lab-scenarios summary").click();await page.locator("#labSaved option").first().waitFor({state:"attached"});assert.match(await page.locator("#labSaved option").first().textContent(),/Choc de référence/);await page.locator("#labLoad").click();assert.equal(await page.locator("#lab-param-4").inputValue(),"0.8");
     await page.locator("#labSearch").fill("orbite numérique");await page.getByRole("button",{name:"Orbite numérique autour de la Terre"}).click();
     assert.match(await page.locator("#labMetrics").innerText(),/Écart relatif max. énergie/);
     assert.equal(await page.locator("#labPlay").isDisabled(),true);
