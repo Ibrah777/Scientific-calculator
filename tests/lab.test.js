@@ -24,7 +24,7 @@ test("Orbite elliptique : périastre et apoastre",()=>{const r=evaluate("orbite_
 test("Poiseuille : vitesse nulle à la paroi",()=>{const r=evaluate("tube_laminaire",[2,1,100,5]);near(r.series[0].points[0][1],0);near(r.series[0].points.at(-1)[1],0);near(r.series[0].points[150][1],.02)});
 test("Poiseuille : régime non garanti",()=>assert.equal(evaluate("tube_laminaire",[5,.5,500,1]).metrics[3].value,"Non garantie"));
 
-test("27 simulations",()=>assert.equal(Object.keys(models).length,27));
+test("26 simulations",()=>assert.equal(Object.keys(models).length,26));
 test("Projectile sans frottement : portée analytique",()=>{const r=evaluate("projectile_drag",[25,45,0]);near(r.metrics[0].value,625/9.80665);near(r.series[0].points.at(-1)[1],0)});
 test("Projectile : frottement réduit la portée",()=>assert.ok(evaluate("projectile_drag",[25,45,.3]).metrics[0].value<evaluate("projectile_drag",[25,45,0]).metrics[0].value));
 test("Collision : conservation de la quantité de mouvement",()=>{for(const e of [0,.5,1]){const r=evaluate("collision",[2,3,6,-2,e]);near(r.metrics[3].value,0);assert.ok(r.metrics[2].value>=0);near(r.metrics[1].value-r.metrics[0].value,e*8)}});
