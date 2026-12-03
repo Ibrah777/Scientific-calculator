@@ -77,9 +77,28 @@ function renderExamples(){
 $("exampleSearch").addEventListener("input",renderExamples);
 $("inputMode").addEventListener("change",()=>{const mode=$("inputMode").value;$("expression").placeholder=mode==="commande"?"derivative(x^3,x)":"Calcule la dérivée de x² sin(x)";renderExamples()});
 for(const [key,subject] of Object.entries(subjects)){const b=make("button",subject.name);b.dataset.key=key;b.onclick=()=>showSubject(key);$("subjects").append(b)}
-for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
-  const b=make("button",token);b.type="button";b.onclick=()=>{const el=$("expression");el.setRangeText(token,el.selectionStart,el.selectionEnd,"end");el.focus()};$("keys").append(b)
+function insertMathTemplate(value,start,end,before,after="",limit=500){
+  const selected=value.slice(start,end),inserted=before+selected+after;
+  if(value.length-(end-start)+inserted.length>limit)return null;
+  const cursor=start+before.length+selected.length;
+  return {value:value.slice(0,start)+inserted+value.slice(end),cursor};
 }
+function insertMathKey(before,after=""){
+  const input=$("expression"),next=insertMathTemplate(input.value,input.selectionStart,input.selectionEnd,before,after,input.maxLength);
+  if(!next){$("keyStatus").textContent="Expression limitée à "+input.maxLength+" caractères.";return;}
+  input.value=next.value;input.focus();input.setSelectionRange(next.cursor,next.cursor);$("keyStatus").textContent="";
+}
+for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
+  const b=make("button",token);b.type="button";b.onclick=()=>{const input=$("expression"),start=input.selectionStart,end=input.selectionEnd;if(input.value.length-(end-start)+token.length>input.maxLength){$("keyStatus").textContent="Expression trop longue.";return;}input.setRangeText(token,start,end,"end");input.focus();$("keyStatus").textContent=""};$("keys").append(b)
+}
+const mathTemplates=[
+ ["Fraction","(",")/()"],["Puissance","(",")^()"],["Racine","sqrt(",")"],["Valeur absolue","abs(",")"],
+ ["Logarithme","log(",")"],["Exponentielle","exp(",")"],["Tangente","tan(",")"],
+ ["Dérivée","derivative(",",x)"],["Intégrale","integrate(",",x)"],["Équation","solve(",",x)"],
+ ["Somme","sum(",",k,1,10)"],["Parenthèses","(",")"]
+];
+for(const [label,before,after] of mathTemplates){const button=make("button",label);button.type="button";button.onclick=()=>insertMathKey(before,after);$("mathTemplates").append(button);}
+$("expression").addEventListener("input",()=>$("keyStatus").textContent="");
 function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy;$("retryEngine").hidden=ready||busy}
 function start(){
   clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();pending=null;ready=false;busy=false;updateButtons();$("retryEngine").hidden=true;$("status").textContent="Chargement de SymPy…";
