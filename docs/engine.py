@@ -165,10 +165,18 @@ def bounded_diff(expr,*args):
     # Forme publique : dérivation par variables et ordres entiers bornés.
     if not isinstance(expr,s.Expr) or len(args)>8: raise ValueError("Dérivation : expression scalaire, au plus huit arguments.")
     total=0
-    for a in args:
-        if isinstance(a,s.Symbol):total+=1
-        elif getattr(a,"is_Integer",False) and 0<=a<=12:total+=max(0,int(a)-1)
-        else:raise ValueError("Variable ou ordre entier de 0 à 12 attendu.")
+    i=0
+    while i<len(args):
+        variable=args[i]
+        if not isinstance(variable,s.Symbol):
+            raise ValueError("Variable attendue avant chaque ordre de dérivation.")
+        i+=1
+        order=1
+        if i<len(args) and getattr(args[i],"is_Integer",False):
+            order=int(args[i])
+            if not 0<=order<=12:raise ValueError("Ordre entier de 0 à 12 attendu.")
+            i+=1
+        total+=order
     if total>12:raise ValueError("Ordre total maximal 12.")
     return s.diff(expr,*args)
 
@@ -3368,6 +3376,11 @@ def selftest():
     assert notebook_cell("derivative(a*x^2,x)",bindings)["text"]=="8*x/3"
     assert "error" in json.loads(calculate_json("derivative(x,x,1000000000)"))
     assert calculate("derivative(x^4,x,2)")["text"]=="12*x**2"
+    assert calculate("derivative(x+y^12,x,0,y,12)")["text"]=="479001600"
+    assert calculate("derivative(x^4,x,0)")["text"]=="x**4"
+    assert calculate("derivative(x^2*y^3,x,2,y,3)")["text"]=="12"
+    for invalid in ["derivative(x,x,12,x)", "derivative(x,2)", "derivative(x,x,1,1)", "derivative(x,x,-1)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     assert abs(float(parse(calculate('masse("H2O")')["text"]))-18.015)<0.00001
     assert "error" in json.loads(calculate_json('masse("Tc")'))
     smoke_test()
