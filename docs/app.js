@@ -131,6 +131,31 @@ $("matrixInsert").onclick=()=>{
 };
 renderMatrixEditor();
 
+function geometryCommand(operation,values){
+ const definitions={distance_points:4,cercle:3,projection:4,translation:4,rotation2d:3};
+ if(!Object.hasOwn(definitions,operation)||values.length!==definitions[operation])throw Error("Construction inconnue.");
+ const v=values.map(raw=>{const x=String(raw).trim().replace(",",".");if(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(x)||!Number.isFinite(Number(x))||Math.abs(Number(x))>1000000)throw Error("Coordonnées numériques entre −1 000 000 et 1 000 000 attendues.");return String(Number(x));});
+ const a="["+v[0]+","+v[1]+"]",b="["+v[2]+","+v[3]+"]";
+ if(operation==="cercle"){if(Number(v[2])<=0)throw Error("Le rayon doit être strictement positif.");return "cercle("+a+","+v[2]+")";}
+ if(operation==="rotation2d")return "rotation2d("+a+","+v[2]+"*pi/180)";
+ if(operation==="projection"&&Number(v[2])===0&&Number(v[3])===0)throw Error("La direction ne doit pas être nulle.");
+ return operation+"("+a+","+b+")";
+}
+const geometryFields={distance_points:["A : x","A : y","B : x","B : y"],cercle:["Centre : x","Centre : y","Rayon"],projection:["Vecteur u : x","Vecteur u : y","Direction v : x","Direction v : y"],translation:["Point : x","Point : y","Déplacement : x","Déplacement : y"],rotation2d:["Point : x","Point : y","Angle (degrés)"]};
+function renderGeometryEditor(){
+ const area=$("geometryFields"),operation=$("geometryOperation").value;area.replaceChildren();$("geometryStatus").textContent="";
+ const defaults=operation==="cercle"?[0,0,2]:operation==="rotation2d"?[2,0,90]:[0,0,3,4];
+ for(const [i,name] of geometryFields[operation].entries()){const label=make("label",name),input=document.createElement("input");input.type="text";input.inputMode="decimal";input.maxLength=20;input.value=String(defaults[i]);label.append(input);area.append(label);}
+}
+$("geometryOperation").addEventListener("change",renderGeometryEditor);
+$("geometryInsert").onclick=()=>{
+ try{const command=geometryCommand($("geometryOperation").value,[...$("geometryFields").querySelectorAll("input")].map(x=>x.value));
+ const input=$("expression");if(input.value.trim()&&input.value!==command&&!confirm("Remplacer l’expression actuelle par cette construction ?"))return;
+ $("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));input.value=command;input.focus();$("geometryStatus").textContent="Construction insérée. Clique sur Calculer pour afficher le résultat et le graphique.";
+ }catch(error){$("geometryStatus").textContent=error.message;}
+};
+renderGeometryEditor();
+
 function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy;$("retryEngine").hidden=ready||busy}
 function start(){
   clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();pending=null;ready=false;busy=false;updateButtons();$("retryEngine").hidden=true;$("status").textContent="Chargement de SymPy…";
