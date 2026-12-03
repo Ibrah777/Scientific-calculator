@@ -99,6 +99,38 @@ const mathTemplates=[
 ];
 for(const [label,before,after] of mathTemplates){const button=make("button",label);button.type="button";button.onclick=()=>insertMathKey(before,after);$("mathTemplates").append(button);}
 $("expression").addEventListener("input",()=>$("keyStatus").textContent="");
+function matrixCommand(cells,operation){
+  if(!Array.isArray(cells)||cells.length<1||cells.length>6||!Array.isArray(cells[0])||cells[0].length<1||cells[0].length>6||cells.some(row=>!Array.isArray(row)||row.length!==cells[0].length))throw Error("Dimensions de matrice invalides.");
+  const operations=["matrix","det","inverse","rang","echelon"];
+  if(!operations.includes(operation))throw Error("Opération inconnue.");
+  if(["det","inverse"].includes(operation)&&cells.length!==cells[0].length)throw Error("Une matrice carrée est nécessaire.");
+  const rows=cells.map(row=>row.map(raw=>{
+    const v=String(raw).trim().replace(",",".");
+    if(v.length>24||!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/[+-]?\d+)?$/.test(v)||(/\/[+-]?0+$/.test(v)))throw Error("Chaque cellule doit contenir un nombre ou une fraction non nulle au dénominateur.");
+    return v;
+  }));
+  const array="["+rows.map(r=>"["+r.join(",")+"]").join(",")+"]";
+  const command=["det","inverse"].includes(operation)?operation+"(matrix("+array+"))":operation+"("+array+")";
+  if(command.length>500)throw Error("Commande trop longue (500 caractères maximum).");
+  return command;
+}
+function renderMatrixEditor(){
+  const grid=$("matrixCells"),r=Number($("matrixRows").value),c=Number($("matrixCols").value),old=new Map([...grid.querySelectorAll("input")].map(x=>[x.name,x.value]));
+  grid.replaceChildren();grid.style.gridTemplateColumns="repeat("+c+",minmax(0,1fr))";
+  for(let i=0;i<r;i++)for(let j=0;j<c;j++){const input=document.createElement("input");input.type="text";input.name=i+":"+j;input.value=old.get(input.name)??"0";input.maxLength=24;input.setAttribute("aria-label","Ligne "+(i+1)+", colonne "+(j+1));input.style.minWidth="0";input.style.width="100%";grid.append(input);}
+}
+$("matrixRows").addEventListener("change",renderMatrixEditor);
+$("matrixCols").addEventListener("change",renderMatrixEditor);
+$("matrixInsert").onclick=()=>{
+  try{
+    const r=Number($("matrixRows").value),c=Number($("matrixCols").value),inputs=[...$("matrixCells").querySelectorAll("input")];
+    const command=matrixCommand(Array.from({length:r},(_,i)=>inputs.slice(i*c,(i+1)*c).map(x=>x.value)),$("matrixOperation").value);
+    const input=$("expression");if(input.value.trim()&&input.value!==command&&!confirm("Remplacer l’expression actuelle par cette matrice ?"))return;
+    $("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));input.value=command;input.focus();$("matrixStatus").textContent="Commande insérée.";
+  }catch(error){$("matrixStatus").textContent=error.message;}
+};
+renderMatrixEditor();
+
 function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy;$("retryEngine").hidden=ready||busy}
 function start(){
   clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();pending=null;ready=false;busy=false;updateButtons();$("retryEngine").hidden=true;$("status").textContent="Chargement de SymPy…";
