@@ -52,4 +52,17 @@ test("Géométrie guidée",()=>{
  assert.equal(fn("translation",[1,2,3,4]),"translation([1,2],[3,4])");
  assert.throws(()=>fn("cercle",[0,0,0]));assert.throws(()=>fn("projection",[1,2,0,0]));assert.throws(()=>fn("translation",[1,2,3,"x"]));
 });
+test("Visibilité des séries et contrôles graphiques",()=>{
+ const elements=new Map(),calls={strokes:0};
+ const ctx=new Proxy({}, {get:(target,key)=>target[key]??(key==="stroke"?()=>calls.strokes++:()=>{})});
+ function node(){return {children:[],attrs:{},style:{},hidden:false,width:800,height:420,getContext:()=>ctx,append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v},addEventListener(){}};}
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},createElement:()=>node()};
+ const graph=vm.runInNewContext(read("graph.js")+"\nGraph",{document,cancelAnimationFrame(){}});
+ graph.set({curves:[{label:"A",points:[[0,0],[1,1]]},{label:"B",points:[[0,1],[1,0]]}],markers:[[0,0]]});
+ const legend=elements.get("graphLegend"),controls=elements.get("graphControls"),series=legend.children[0],grid=controls.children.find(x=>x.textContent==="Grille"),points=controls.children.find(x=>x.textContent==="Marqueurs");
+ assert.equal(series.attrs["aria-pressed"],"true");calls.strokes=0;series.onclick();assert.equal(series.attrs["aria-pressed"],"false");const hidden=calls.strokes;
+ calls.strokes=0;series.onclick();assert.equal(calls.strokes,hidden+1);assert.equal(series.attrs["aria-pressed"],"true");
+ grid.onclick();points.onclick();assert.equal(grid.attrs["aria-pressed"],"false");assert.equal(points.attrs["aria-pressed"],"false");
+ graph.clear();assert.equal(elements.get("graph").hidden,true);
+});
 console.log(checks+" vérifications interface réussies");
