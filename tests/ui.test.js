@@ -34,4 +34,13 @@ test("Modèles de saisie mathématique",()=>{
   assert.deepEqual(check("x^2",0,3,"derivative(",",x)"),{value:"derivative(x^2,x)",cursor:14});
   assert.equal(check("abc",1,1,"sqrt(",")",5),null);
 });
+test("Éditeur de matrices",()=>{
+  const source=read("app.js").split("function matrixCommand(")[1].split("\nfunction renderMatrixEditor(")[0];
+  const fn=vm.runInThisContext("(function matrixCommand("+source+")");
+  assert.equal(fn([["1","2"],["3","4"]],"det"),"det(matrix([[1,2],[3,4]]))");
+  assert.equal(fn([["1,5","-2/3"]],"rang"),"rang([[1.5,-2/3]])");
+  assert.throws(()=>fn([["1","2"]],"inverse"));
+  assert.throws(()=>fn([["1/0"]],"matrix"));
+  assert.throws(()=>fn([["x"]],"matrix"));
+});
 console.log(checks+" vérifications interface réussies");
