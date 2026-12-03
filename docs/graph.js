@@ -17,6 +17,7 @@ const Graph=(()=>{
       const all=curves.flatMap(c=>c.points).concat(data.scatter,data.markers).filter(p=>Array.isArray(p)&&Number.isFinite(p[0]));
       const xs=all.map(p=>p[0]).filter(Number.isFinite),ys=all.map(p=>p[1]).filter(Number.isFinite);
       let xmin=xs.length?Math.min(...xs):-1,xmax=xs.length?Math.max(...xs):1,ymin=ys.length?Math.min(...ys):-1,ymax=ys.length?Math.max(...ys):1;
+      if(Array.isArray(result.graphBounds)&&result.graphBounds.length===4&&result.graphBounds.every(Number.isFinite)){[xmin,xmax,ymin,ymax]=result.graphBounds;}
       if(xmin===xmax){xmin-=1;xmax+=1}if(ymin===ymax){ymin-=1;ymax+=1}
       if(data.equalAxes){const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;const units=Math.max((xmax-xmin)/(w-2*p),(ymax-ymin)/(h-2*p))*1.15;initial={xmin:cx-units*(w-2*p)/2,xmax:cx+units*(w-2*p)/2,ymin:cy-units*(h-2*p)/2,ymax:cy+units*(h-2*p)/2}}else{const dy=(ymax-ymin)*.07;initial={xmin,xmax,ymin:ymin-dy,ymax:ymax+dy}}view={...initial};
       curves.forEach((c,i)=>{const label=document.createElement("span");label.textContent="● "+c.label;label.style.color=palette[i%palette.length];legend.append(label)});
