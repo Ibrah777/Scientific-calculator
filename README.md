@@ -70,3 +70,7 @@ La version 4.0 RC1 doit passer la batterie Python complète sur SymPy 1.13.3, le
 ## Lot de stabilisation RC2 (en validation)
 
 Éditeur mathématique guidé : douze modèles de commandes (fraction, puissance, racine, valeur absolue, logarithme, exponentielle, tangente, dérivée, intégrale, résolution, somme, parenthèses). La sélection est conservée dans le modèle ; compléter les arguments avant calcul. Limite de 500 caractères sur la saisie. Export TXT des calculs affichés, confirmation avant suppression de l’historique et conservation du mode de saisie d’origine. Ce lot attend la validation complète et les essais sur appareils.
+
+### Éditeur de matrices
+
+Grille numérique de 1 à 6 lignes et colonnes, avec décimaux et fractions ; génère les commandes `matrix`, `det`, `inverse`, `rang` et `echelon`. Les deux premières opérations de déterminant et inverse nécessitent une matrice carrée. La commande générée reste limitée à 500 caractères et doit être exécutée par le moteur. La grille ne prend pas en charge les expressions symboliques dans les cellules.
