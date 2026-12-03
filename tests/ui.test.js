@@ -43,4 +43,13 @@ test("Éditeur de matrices",()=>{
   assert.throws(()=>fn([["1/0"]],"matrix"));
   assert.throws(()=>fn([["x"]],"matrix"));
 });
+test("Géométrie guidée",()=>{
+ const source=read("app.js").split("function geometryCommand(")[1].split("\nconst geometryFields")[0];
+ const fn=vm.runInThisContext("(function geometryCommand("+source+")");
+ assert.equal(fn("distance_points",[0,0,3,4]),"distance_points([0,0],[3,4])");
+ assert.equal(fn("cercle",["1,5",0,2]),"cercle([1.5,0],2)");
+ assert.equal(fn("rotation2d",[2,0,90]),"rotation2d([2,0],90*pi/180)");
+ assert.equal(fn("translation",[1,2,3,4]),"translation([1,2],[3,4])");
+ assert.throws(()=>fn("cercle",[0,0,0]));assert.throws(()=>fn("projection",[1,2,0,0]));assert.throws(()=>fn("translation",[1,2,3,"x"]));
+});
 console.log(checks+" vérifications interface réussies");
