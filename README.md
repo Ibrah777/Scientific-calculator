@@ -74,3 +74,7 @@ La version 4.0 RC1 doit passer la batterie Python complète sur SymPy 1.13.3, le
 ### Éditeur de matrices
 
 Grille numérique de 1 à 6 lignes et colonnes, avec décimaux et fractions ; génère les commandes `matrix`, `det`, `inverse`, `rang` et `echelon`. Les deux premières opérations de déterminant et inverse nécessitent une matrice carrée. La commande générée reste limitée à 500 caractères et doit être exécutée par le moteur. La grille ne prend pas en charge les expressions symboliques dans les cellules.
+
+### Géométrie plane guidée
+
+Cinq constructions paramétrables : distance entre deux points, cercle, projection orthogonale, translation et rotation autour de l’origine. Les coordonnées sont numériques, bornées à ±1 000 000 ; l’angle de rotation est saisi en degrés et converti en radians. La construction est envoyée au moteur existant pour le calcul et le tracé. Pas de manipulation des points à la souris à ce stade.
