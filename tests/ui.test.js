@@ -25,4 +25,13 @@ test("Contrôles référentiel",()=>{for(const id of ["knowledgeSearch","knowled
 test("Contrôles notebook",()=>{for(const [,id] of read("notebook.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("notebook.html").includes('id="'+id+'"'),id)});
 test("Contrôles atelier",()=>{for(const [,id] of read("studio.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("studio.html").includes('id="'+id+'"'),id)});
 test("Contrôles entraînement",()=>{for(const [,id] of read("exercise.js").matchAll(/\$\("([^"]+)"\)/g))assert.ok(read("exercices.html").includes('id="'+id+'"'),id)});
+test("Modèles de saisie mathématique",()=>{
+  const source=read("app.js").split("function insertMathTemplate(")[1].split("\nfunction insertMathKey(")[0];
+  const fn=vm.runInThisContext("(function insertMathTemplate("+source+")");
+  const check=(...args)=>fn(...args);
+  assert.deepEqual(check("x+1",0,3,"sqrt(",")"),{value:"sqrt(x+1)",cursor:8});
+  assert.deepEqual(check("2+",2,2,"sqrt(",")"),{value:"2+sqrt()",cursor:7});
+  assert.deepEqual(check("x^2",0,3,"derivative(",",x)"),{value:"derivative(x^2,x)",cursor:14});
+  assert.equal(check("abc",1,1,"sqrt(",")",5),null);
+});
 console.log(checks+" vérifications interface réussies");
