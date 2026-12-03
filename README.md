@@ -66,3 +66,7 @@ Le projet ne prétend pas encore atteindre la couverture ou la fiabilité des lo
 ## Validation avant version stable
 
 La version 4.0 RC1 doit passer la batterie Python complète sur SymPy 1.13.3, les tests JavaScript, puis les essais sur navigateurs et appareils réels (installation, cache hors connexion et mises à jour). Les tests de structure ne remplacent pas les tests de bout en bout. Voir le [guide](docs/guide.html). Aucun résultat de validation non exécuté n'est considéré comme acquis.
+
+## Lot de stabilisation RC2 (en validation)
+
+Éditeur mathématique guidé : douze modèles de commandes (fraction, puissance, racine, valeur absolue, logarithme, exponentielle, tangente, dérivée, intégrale, résolution, somme, parenthèses). La sélection est conservée dans le modèle ; compléter les arguments avant calcul. Limite de 500 caractères sur la saisie. Export TXT des calculs affichés, confirmation avant suppression de l’historique et conservation du mode de saisie d’origine. Ce lot attend la validation complète et les essais sur appareils.
