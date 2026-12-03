@@ -78,3 +78,7 @@ Grille numérique de 1 à 6 lignes et colonnes, avec décimaux et fractions ; g�
 ### Géométrie plane guidée
 
 Cinq constructions paramétrables : distance entre deux points, cercle, projection orthogonale, translation et rotation autour de l’origine. Les coordonnées sont numériques, bornées à ±1 000 000 ; l’angle de rotation est saisi en degrés et converti en radians. La construction est envoyée au moteur existant pour le calcul et le tracé. Pas de manipulation des points à la souris à ce stade.
+
+### Courbes implicites
+
+`implicite(x^2+y^2-4,x,y,-3,3,-3,3)` trace approximativement F(x,y)=0 pour un polynôme réel de degré total ≤ 8. La grille de 41 × 41 points, le découpage triangulaire et l’interpolation linéaire produisent des segments affichés dans la fenêtre demandée (axes à échelle égale). Les tangences, racines isolées et composantes fines peuvent être manquées. Les fonctions transcendantes ou rationnelles ne sont pas prises en charge par cette commande.
