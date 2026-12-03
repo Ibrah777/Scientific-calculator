@@ -82,3 +82,7 @@ Cinq constructions paramétrables : distance entre deux points, cercle, projecti
 ### Courbes implicites
 
 `implicite(x^2+y^2-4,x,y,-3,3,-3,3)` trace approximativement F(x,y)=0 pour un polynôme réel de degré total ≤ 8. La grille de 41 × 41 points, le découpage triangulaire et l’interpolation linéaire produisent des segments affichés dans la fenêtre demandée (axes à échelle égale). Les tangences, racines isolées et composantes fines peuvent être manquées. Les fonctions transcendantes ou rationnelles ne sont pas prises en charge par cette commande.
+
+### Contrôles de tracé
+
+Les courbes 2D peuvent être masquées individuellement via leur légende. La grille et les marqueurs sont activables indépendamment, sans recalcul. Le PNG représente l’affichage courant ; le CSV conserve toutes les données, y compris les séries masquées et les séparations des segments implicites. Un test de l’interface utilise un canvas simulé.
