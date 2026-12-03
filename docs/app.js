@@ -36,7 +36,7 @@ const frenchExamples={
   svt:["Calcule le croisement génétique AaBb avec AaBb","Traduis ARN AUGGCUUAA","Analyse l'ADN ACGTGCTA","Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans"]
 };
 let worker,busy=false,ready=false,serial=0,pending=null,timer=null,bootTimer=null;
-let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
+let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>e&&typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 let activeSubject="maths";
 function showSubject(key){
@@ -89,7 +89,7 @@ function start(){
     if(current!==worker)return;
     if(data.type==="ready"){clearTimeout(bootTimer);ready=true;$("status").textContent="Moteur prêt · "+data.count+" contrôles rapides";updateButtons()}
     if(data.type==="fatal"){engineFailure(data.error)}
-    if(data.type==="result"&&data.id===pending?.id){clearTimeout(timer);const expression=pending.expression;pending=null;busy=false;updateButtons();display(data.result,expression)}
+    if(data.type==="result"&&data.id===pending?.id){clearTimeout(timer);const {expression,mode}=pending;pending=null;busy=false;updateButtons();display(data.result,expression,mode)}
   };
   current.onerror=event=>{if(current!==worker)return;engineFailure(event.message)};
 }
@@ -112,7 +112,7 @@ function mathNode(markup){
   }
   return clean(parsed.documentElement);
 }
-function display(result,expression){
+function display(result,expression,mode){
   if(result.error){showError(result.error);return}
   showInterpretation(result.interpreted);
   if($("learningMode").checked){
@@ -125,14 +125,14 @@ function display(result,expression){
     hintButton.type=reveal.type="button";hintButton.className="secondary";
     let next=0;hintButton.disabled=hints.length===0;
     hintButton.onclick=()=>{if(next<hints.length)list.append(make("li",hints[next++]));hintButton.disabled=next>=hints.length};
-    reveal.onclick=()=>renderSolution(result,expression);
+    reveal.onclick=()=>renderSolution(result,expression,mode);
     const controls=make("div","");controls.className="actions";controls.append(hintButton,reveal);$("steps").append(controls);
     return;
   }
-  renderSolution(result,expression);
+  renderSolution(result,expression,mode);
 }
 function showInterpretation(command){const el=$("interpreted");el.hidden=!command;el.textContent=command?"Commande interprétée : "+command:""}
-function renderSolution(result,expression){
+function renderSolution(result,expression,mode){
   const math=mathNode(result.mathml);
   if(math && math.textContent.trim()){
     const area=make("div","");area.className="math-result";area.append(math);
@@ -160,11 +160,17 @@ function renderSolution(result,expression){
   if(Array.isArray(result.alignment)&&result.alignment.length===3){const panel=make("div","");panel.className="alignment-panel";panel.append(make("h3","Alignement des séquences"));const pre=make("pre",result.alignment.join("\n"));panel.append(pre);$("result").append(panel)}
   if(result.molecule){const panel=make("div","");panel.className="molecule-panel";panel.append(make("h3","Connectivité moléculaire (2D)"));try{panel.append(MoleculeView.draw(result.molecule));panel.append(make("p","Schéma topologique : ni angles physiques, ni stéréochimie."))}catch(error){panel.append(make("p","Schéma indisponible : "+error.message))}$("result").append(panel)}
   Graph.set(result);
-  history.unshift({expression,mode:$("inputMode").value,text:String(result.text).slice(0,500)});history=history.slice(0,40);save();
+  history.unshift({expression,mode,text:String(result.text).slice(0,500)});history=history.slice(0,40);save();
 }
 function save(){try{localStorage.setItem("scientifique-history",JSON.stringify(history))}catch{}renderHistory()}
-function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("inputMode").value=["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
-$("clear").onclick=()=>{history=[];save()};
+function renderHistory(){$("exportHistory").disabled=!history.length;$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("inputMode").value=["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
+$("exportHistory").onclick=()=>{
+  if(!history.length)return;
+  const report=history.map((entry,i)=>[String(i+1)+". "+entry.expression,"Mode : "+(["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto"),"Résultat : "+entry.text].join("\n")).join("\n\n");
+  const url=URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="historique-scientifique.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$("clear").onclick=()=>{if(history.length&&confirm("Effacer tout l’historique local ?")){history=[];save()}};
 $("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending);timer=setTimeout(()=>{if(busy){showError("Calcul interrompu après 45 secondes. Essaie une expression plus simple.");start()}},45000)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};
