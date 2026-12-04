@@ -78,4 +78,21 @@ test("Reprise : ignorer une sauvegarde incomplète ou incohérente",()=>{
  assert.equal(M.loadSeries({...snapshot,outcomes:["correct","skipped"]}),null);
  assert.equal(M.loadSeries({...snapshot,questions:[...snapshot.questions.slice(0,4),{id:"inconnu",seed:1}]}),null);
 });
+test("Dernier bilan : sauvegarde complète, même si le dernier exercice est passé",()=>{
+ const questions=M.createSeries("SVT",1,42);
+ const results=["correct","incorrect","revealed","skipped","skipped"].map((outcome,i)=>({outcome,title:questions[i].title}));
+ const summary={subject:"SVT",level:1,index:4,questions,results};
+ const snapshot=M.seriesSnapshot(summary);
+ assert.deepEqual(M.loadSeries(snapshot,true),summary);
+ assert.equal(M.loadSeries(snapshot),null);
+ assert.equal(M.loadSeries({...snapshot,outcomes:snapshot.outcomes.slice(0,4)},true),null);
+});
+test("Dernier bilan : seules ses variantes non révisées sont proposées",()=>{
+ const questions=M.createSeries("SVT",1,42);
+ const results=["incorrect","revealed","correct","skipped","skipped"].map(outcome=>({outcome}));
+ const h=[attempt("force",5),...questions.map(q=>attempt(q.id,q.seed))];
+ const summary={questions,results};
+ assert.deepEqual(M.seriesReviewQueue(summary,h).map(x=>x.seed),questions.slice(0,2).map(x=>x.seed));
+ assert.deepEqual(M.seriesReviewQueue(summary,M.markReviewed(h,questions[0].id,questions[0].seed)).map(x=>x.seed),[questions[1].seed]);
+});
 console.log(n+" tests entraînement réussis");

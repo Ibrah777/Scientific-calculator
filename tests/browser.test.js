@@ -111,6 +111,7 @@ const server=http.createServer((req,res)=>{
     await page.locator("#exCheck").click();
     await page.getByText("À corriger : vérifie la méthode et les unités.",{exact:true}).waitFor();
     await page.locator("#exSeriesNext").click();
+    const revealedQuestion=await page.locator("#exQuestion").innerText();
     await page.locator("#exReveal").click();
     await page.getByText("Correction affichée.",{exact:true}).waitFor();
     await page.reload();
@@ -132,6 +133,26 @@ const server=http.createServer((req,res)=>{
     assert.match(await page.locator("#exStats").innerText(),/1 \/ 3/);
     assert.match(await page.locator("#exReviewCount").innerText(),/^2 exercices/);
     assert.equal(await page.locator("#exSubject").isDisabled(),false);
+    await page.reload();
+    assert.equal(await page.locator("#exSeriesScore").innerText(),"1 / 5 au premier essai");
+    await page.locator("#exSubject").selectOption("Physique");
+    const recap=page.getByRole("button",{name:"Revoir les erreurs de cette série"});
+    const count=page.locator("#exSeriesRecapCount");
+    assert.equal(await count.innerText(),"2 exercices de cette série à revoir.");
+    for(const expected of [nextQuestion,revealedQuestion]){
+      await recap.click();
+      assert.equal(await page.locator("#exSubject").inputValue(),"SVT");
+      assert.equal(await page.locator("#exQuestion").innerText(),expected);
+      const parts=expected.match(/de (\d+) individus, (\d+) possèdent/);
+      assert.ok(parts);
+      await page.locator("#exAnswer").fill(parts[2]+"/"+parts[1]);
+      await page.locator("#exCheck").click();
+      await page.getByText("Réponse correcte. Exercice révisé.",{exact:true}).waitFor();
+      assert.match(await page.locator("#exStats").innerText(),/1 \/ 3/);
+    }
+    assert.equal(await recap.isVisible(),false);
+    assert.equal(await count.innerText(),"Aucun exercice de cette série à revoir.");
+    assert.equal(await page.locator("#exSeriesScore").innerText(),"1 / 5 au premier essai");
     await page.locator("#exSeriesStart").click();
     await page.locator("#exSeriesStop").click();
     assert.equal(await page.locator("#exSeriesProgress").isVisible(),false);

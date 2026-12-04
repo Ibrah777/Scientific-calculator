@@ -1,14 +1,21 @@
 "use strict";
 (()=>{
 const M=ExerciseModel,$=id=>document.getElementById(id),make=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a};
-const key="scientific-exercise-history-v1",seriesKey="scientific-exercise-series-v1";
+const key="scientific-exercise-history-v1",seriesKey="scientific-exercise-series-v1",summaryKey="scientific-exercise-summary-v1";
 let history=[];try{history=M.loadHistory(JSON.parse(localStorage.getItem(key)||"[]"))}catch{}
 let q=null,hints=0,worker=null,ready=false,busy=false,id=0,timeout=null,boot=null,graded=false,revealed=false,reviewing=false,series=null;
 function status(text){$("exStatus").textContent=text}
 function feedback(text,cls=""){$("exFeedback").textContent=text;$("exFeedback").className=cls}
 function save(){try{localStorage.setItem(key,JSON.stringify(history))}catch{status("Stockage local indisponible")}}
-function readSeries(){
- try{return M.loadSeries(JSON.parse(localStorage.getItem(seriesKey)))}catch{return null}
+function readSeries(storageKey,completed=false){
+ try{return M.loadSeries(JSON.parse(localStorage.getItem(storageKey)),completed)}catch{return null}
+}
+let summary=readSeries(summaryKey,true);
+function saveSummary(){
+ try{
+   if(summary)localStorage.setItem(summaryKey,JSON.stringify(M.seriesSnapshot(summary)));
+   else localStorage.removeItem(summaryKey);
+ }catch{status("Stockage local indisponible")}
 }
 function saveSeries(){
  try{
@@ -20,8 +27,13 @@ function saveSeries(){
 function pending(){return M.reviewQueue(history,$("exSubject").value,Number($("exLevel").value))}
 function nextReview(){return pending().find(row=>!reviewing||revealed||row.id!==q?.id||row.seed!==q?.seed)}
 function stats(){const s=M.stats(history,$("exSubject").value);$("exStats").textContent=s.correct+" / "+s.total+" exercices réussis au premier essai";$("exProgress").max=Math.max(1,s.total);$("exProgress").value=s.correct;const count=pending().length;$("exReviewCount").textContent=count===0?"Aucun exercice à revoir pour ces filtres.":count===1?"1 exercice à revoir pour ces filtres.":count+" exercices à revoir pour ces filtres."}
+function summaryQueue(){return summary?M.seriesReviewQueue(summary,history):[]}
+function nextSummaryReview(queue){return queue.find(row=>!reviewing||revealed||row.id!==q?.id||row.seed!==q?.seed)}
 function buttons(){
- const active=!!series;
+ const active=!!series,queue=summaryQueue();
+ $("exSeriesRecapReview").disabled=busy||active||!nextSummaryReview(queue);
+ $("exSeriesRecapReview").hidden=queue.length===0;
+ $("exSeriesRecapCount").textContent=queue.length===0?"Aucun exercice de cette série à revoir.":queue.length===1?"1 exercice de cette série à revoir.":queue.length+" exercices de cette série à revoir.";
  $("exReview").disabled=busy||active||!nextReview();$("exClear").disabled=busy||active;
  $("exCheck").disabled=!ready||busy||!q||revealed||(active&&graded);
  $("exReveal").disabled=!ready||busy||!q||revealed;$("exCancel").disabled=!busy;
@@ -77,12 +89,29 @@ $("exForm").onsubmit=e=>{e.preventDefault();if(!q||revealed||(series&&graded))re
 $("exHint").onclick=()=>{if(!q)return;if(hints<q.hints.length)$("exHints").append(make("li",q.hints[hints++]));else feedback("Tous les indices sont affichés.")};
 $("exReveal").onclick=()=>{if(!q)return;send(q.command,r=>{track(false,"revealed");revealed=true;$("exCorrection").hidden=false;$("exResult").textContent=r.text+(q.unit==="1"?"":" "+q.unit);$("exSteps").replaceChildren(...(r.steps?.length?r.steps:["Calcul : "+q.command]).map(s=>make("li",s)));$("exOpen").href="index.html?commande="+encodeURIComponent(q.command);feedback("Correction affichée.");buttons()})};
 $("exCancel").onclick=()=>{feedback("Calcul annulé.");start()};$("exRetry").onclick=start;$("exNew").onclick=newExercise;$("exType").onchange=newExercise;$("exSubject").onchange=variants;$("exLevel").onchange=variants;
-$("exReview").onclick=()=>{
- if(busy||series)return;
- const row=nextReview();if(!row)return;
+function openReview(row){
  $("exType").value=row.id;showExercise(M.generate(row.id,row.seed),true);
  $("exAnswer").focus();
+}
+$("exReview").onclick=()=>{
+ if(busy||series)return;
+ const row=nextReview();if(row)openReview(row);
 };
+$("exSeriesRecapReview").onclick=()=>{
+ if(!summary||busy||series)return;
+ const row=nextSummaryReview(summaryQueue());if(!row)return;
+ if($("exSubject").value!==summary.subject||Number($("exLevel").value)!==summary.level){
+   $("exSubject").value=summary.subject;$("exLevel").value=String(summary.level);variants();
+ }
+ openReview(row);
+};
+function showSummary(){
+ if(!summary||series){$("exSeriesSummary").hidden=true;return}
+ const {results}=summary,counts=M.seriesTotals(results),labels={correct:"Réussi",incorrect:"À revoir",revealed:"Correction consultée",skipped:"Passé"};
+ $("exSeriesScore").textContent=counts.correct+" / "+results.length+" au premier essai";
+ $("exSeriesDetails").replaceChildren(...results.map(row=>make("li",row.title+" : "+labels[row.outcome])));
+ $("exSeriesSummary").hidden=false;buttons();
+}
 function showSeriesQuestion(restoring=false){
  const question=series.questions[series.index];
  $("exType").value=question.id;showExercise(question);
@@ -107,27 +136,29 @@ $("exSeriesNext").onclick=()=>{
  if(!series||busy)return;
  if(!graded)series.results.push({title:q.title,outcome:"skipped"});
  if(series.index+1<series.questions.length){series.index++;saveSeries();showSeriesQuestion();return}
- const {results}=series,counts=M.seriesTotals(results),labels={correct:"Réussi",incorrect:"À revoir",revealed:"Correction consultée",skipped:"Passé"};
- series=null;saveSeries();newExercise();
- $("exSeriesScore").textContent=counts.correct+" / "+results.length+" au premier essai";
- $("exSeriesDetails").replaceChildren(...results.map(row=>make("li",row.title+" : "+labels[row.outcome])));
- $("exSeriesSummary").hidden=false;$("exSeriesSummaryTitle").focus();
+ summary=series;saveSummary();series=null;saveSeries();newExercise();
+ showSummary();$("exSeriesSummaryTitle").focus();
 };
 $("exSeriesStop").onclick=()=>{
  if(!series||busy)return;
- series=null;saveSeries();newExercise();feedback("Série arrêtée. Les essais déjà évalués restent dans la progression locale.");
+ series=null;saveSeries();newExercise();showSummary();feedback("Série arrêtée. Les essais déjà évalués restent dans la progression locale.");
  $("exSeriesStart").focus();
 };
 $("exClear").onclick=()=>{
- if(confirm("Effacer les statistiques et les exercices à revoir ?")){
-   history=[];save();stats();
+ if(confirm("Effacer les statistiques, les exercices à revoir et le dernier bilan ?")){
+   history=[];summary=null;save();saveSummary();showSummary();stats();
    if(reviewing)newExercise();else buttons();
  }
 };
-const savedSeries=readSeries();
+const savedSeries=readSeries(seriesKey);
 if(savedSeries){
  $("exSubject").value=savedSeries.subject;$("exLevel").value=String(savedSeries.level);
  variants();series=savedSeries;showSeriesQuestion(true);
-}else variants();
+}else{
+ if(summary){
+   $("exSubject").value=summary.subject;$("exLevel").value=String(summary.level);
+ }
+ variants();showSummary();
+}
 start();
 })();
