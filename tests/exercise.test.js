@@ -62,4 +62,20 @@ test("Mini-série avec une seule famille : cinq variantes, et filtres invalides 
 test("Bilan de mini-série : résultats séparés des corrections visibles et des passes",()=>{
  assert.deepEqual(M.seriesTotals(["correct","incorrect","revealed","skipped","skipped"].map(outcome=>({outcome}))),{correct:1,incorrect:1,revealed:1,skipped:2});
 });
+test("Reprise : variantes exactes, filtres, position et premiers essais",()=>{
+ const questions=M.createSeries("Physique",1,42);
+ const results=[{title:questions[0].title,outcome:"skipped"},{title:questions[1].title,outcome:"incorrect"}];
+ const series={subject:"Physique",level:1,index:1,questions,results};
+ const snapshot=M.seriesSnapshot({...series,answer:"non sauvegardée"});
+ assert.equal(Object.hasOwn(snapshot,"answer"),false);
+ assert.deepEqual(M.loadSeries(JSON.parse(JSON.stringify(snapshot))),series);
+});
+test("Reprise : ignorer une sauvegarde incomplète ou incohérente",()=>{
+ const questions=M.createSeries("SVT",1,42);
+ const snapshot=M.seriesSnapshot({subject:"SVT",level:1,index:1,questions,results:[{outcome:"correct"}]});
+ assert.equal(M.loadSeries({...snapshot,index:5}),null);
+ assert.equal(M.loadSeries({...snapshot,subject:"Physique"}),null);
+ assert.equal(M.loadSeries({...snapshot,outcomes:["correct","skipped"]}),null);
+ assert.equal(M.loadSeries({...snapshot,questions:[...snapshot.questions.slice(0,4),{id:"inconnu",seed:1}]}),null);
+});
 console.log(n+" tests entraînement réussis");
