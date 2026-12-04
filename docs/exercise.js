@@ -3,12 +3,14 @@
 const M=ExerciseModel,$=id=>document.getElementById(id),make=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a};
 const key="scientific-exercise-history-v1";
 let history=[];try{history=M.loadHistory(JSON.parse(localStorage.getItem(key)||"[]"))}catch{}
-let q=null,hints=0,worker=null,ready=false,busy=false,id=0,timeout=null,boot=null,graded=false,revealed=false;
+let q=null,hints=0,worker=null,ready=false,busy=false,id=0,timeout=null,boot=null,graded=false,revealed=false,reviewing=false;
 function status(text){$("exStatus").textContent=text}
 function feedback(text,cls=""){$("exFeedback").textContent=text;$("exFeedback").className=cls}
 function save(){try{localStorage.setItem(key,JSON.stringify(history))}catch{status("Stockage local indisponible")}}
-function stats(){const s=M.stats(history,$("exSubject").value);$("exStats").textContent=s.correct+" / "+s.total+" exercices réussis au premier essai";$("exProgress").max=Math.max(1,s.total);$("exProgress").value=s.correct}
-function buttons(){$("exCheck").disabled=!ready||busy||!q||revealed;$("exReveal").disabled=!ready||busy||!q;$("exCancel").disabled=!busy;$("exRetry").hidden=ready||busy;for(const x of ["exNew","exSubject","exLevel","exType","exAnswer","exUnit"])$(x).disabled=busy}
+function pending(){return M.reviewQueue(history,$("exSubject").value,Number($("exLevel").value))}
+function nextReview(){return pending().find(row=>!reviewing||revealed||row.id!==q?.id||row.seed!==q?.seed)}
+function stats(){const s=M.stats(history,$("exSubject").value);$("exStats").textContent=s.correct+" / "+s.total+" exercices réussis au premier essai";$("exProgress").max=Math.max(1,s.total);$("exProgress").value=s.correct;const count=pending().length;$("exReviewCount").textContent=count===0?"Aucun exercice à revoir pour ces filtres.":count===1?"1 exercice à revoir pour ces filtres.":count+" exercices à revoir pour ces filtres."}
+function buttons(){$("exReview").disabled=busy||!nextReview();$("exClear").disabled=busy;$("exCheck").disabled=!ready||busy||!q||revealed;$("exReveal").disabled=!ready||busy||!q;$("exCancel").disabled=!busy;$("exRetry").hidden=ready||busy;for(const x of ["exNew","exSubject","exLevel","exType","exAnswer","exUnit"])$(x).disabled=busy}
 function start(){clearTimeout(timeout);clearTimeout(boot);worker?.terminate();ready=false;busy=false;buttons();status("Chargement de SymPy…");$("exRetry").hidden=true;let w;try{w=new Worker("worker.js")}catch(error){fail(error.message);return}worker=w;boot=setTimeout(()=>{if(worker===w)fail("Chargement trop long.")},120000);w.onmessage=({data})=>{if(worker!==w)return;if(data.type==="ready"){clearTimeout(boot);ready=true;status("Moteur prêt");buttons()}else if(data.type==="fatal")fail(data.error)};w.onerror=e=>{if(w===worker)fail(e.message||"Erreur du moteur")}}
 function fail(message){clearTimeout(timeout);clearTimeout(boot);worker?.terminate();worker=null;ready=false;busy=false;status("Moteur indisponible");feedback(message,"ex-incorrect");buttons()}
 function send(expression,done){
@@ -26,17 +28,40 @@ function variants(){
 }
 function newExercise(){
  if(busy)return;const t=$("exType").value;if(!t)return;
- const seed=crypto.getRandomValues(new Uint32Array(1))[0];q=M.generate(t,seed);hints=0;graded=false;revealed=false;
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0];showExercise(M.generate(t,seed));
+}
+function showExercise(exercise,review=false){
+ q=exercise;reviewing=review;hints=0;graded=false;revealed=false;
+ $("exReviewNote").hidden=!review;
  $("exMeta").textContent=q.subject+" · Niveau "+q.level;$("exTitle").textContent=q.title;$("exQuestion").textContent=q.question;
  $("exAnswer").value="";$("exAnswer").placeholder=q.kind==="polynome"?"Ex. 3*x^2 + 2":"Ex. 3/2 ou 1.5";
  $("exUnit").replaceChildren(...q.units.map(u=>{const o=make("option",u==="1"?"Sans unité":u);o.value=u;return o}));
  $("exHints").replaceChildren();$("exCorrection").hidden=true;feedback("");buttons()
 }
-function track(correct){if(graded)return;graded=true;history.unshift({id:q.id,seed:q.seed,correct,date:new Date().toISOString()});history=history.slice(0,200);save();stats()}
-$("exForm").onsubmit=e=>{e.preventDefault();if(!q||revealed)return;try{const answer=$("exAnswer").value.trim().replace(/(?<=\d),(?=\d)/g,".");send(M.gradeCommand(q,answer,$("exUnit").value),r=>{track(r.correct===true);feedback(r.correct?"Réponse correcte.":"À corriger : vérifie la méthode et les unités.",r.correct?"ex-correct":"ex-incorrect")})}catch(error){feedback(error.message,"ex-incorrect")}};
+function track(correct){
+ if(reviewing){
+   if(correct){
+     const updated=M.markReviewed(history,q.id,q.seed);
+     if(updated!==history){history=updated;save();stats();buttons()}
+   }
+   return;
+ }
+ if(graded)return;graded=true;history.unshift({id:q.id,seed:q.seed,correct,date:new Date().toISOString()});history=history.slice(0,200);save();stats();buttons()}
+$("exForm").onsubmit=e=>{e.preventDefault();if(!q||revealed)return;try{const answer=$("exAnswer").value.trim().replace(/(?<=\d),(?=\d)/g,".");send(M.gradeCommand(q,answer,$("exUnit").value),r=>{track(r.correct===true);feedback(r.correct?(reviewing?"Réponse correcte. Exercice révisé.":"Réponse correcte."):"À corriger : vérifie la méthode et les unités.",r.correct?"ex-correct":"ex-incorrect")})}catch(error){feedback(error.message,"ex-incorrect")}};
 $("exHint").onclick=()=>{if(!q)return;if(hints<q.hints.length)$("exHints").append(make("li",q.hints[hints++]));else feedback("Tous les indices sont affichés.")};
 $("exReveal").onclick=()=>{if(!q)return;send(q.command,r=>{track(false);revealed=true;$("exCorrection").hidden=false;$("exResult").textContent=r.text+(q.unit==="1"?"":" "+q.unit);$("exSteps").replaceChildren(...(r.steps?.length?r.steps:["Calcul : "+q.command]).map(s=>make("li",s)));$("exOpen").href="index.html?commande="+encodeURIComponent(q.command);feedback("Correction affichée.");buttons()})};
 $("exCancel").onclick=()=>{feedback("Calcul annulé.");start()};$("exRetry").onclick=start;$("exNew").onclick=newExercise;$("exType").onchange=newExercise;$("exSubject").onchange=variants;$("exLevel").onchange=variants;
-$("exClear").onclick=()=>{if(confirm("Effacer les statistiques locales ?")){history=[];save();stats()}};
+$("exReview").onclick=()=>{
+ if(busy)return;
+ const row=nextReview();if(!row)return;
+ $("exType").value=row.id;showExercise(M.generate(row.id,row.seed),true);
+ $("exAnswer").focus();
+};
+$("exClear").onclick=()=>{
+ if(confirm("Effacer les statistiques et les exercices à revoir ?")){
+   history=[];save();stats();
+   if(reviewing)newExercise();else buttons();
+ }
+};
 variants();start();
 })();
