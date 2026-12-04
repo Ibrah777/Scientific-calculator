@@ -9,7 +9,7 @@ async function initialise() {
   py.globals.set("engine_source", await response.text());
   await py.runPythonAsync("exec(engine_source, engine.__dict__)\ndel engine_source\nnotebook_bindings = {}");
   const count = await py.runPythonAsync("engine.smoke_test()");
-  postMessage({type:"ready",count,version:"5.0-rc.1"});
+  postMessage({type:"ready",count,version:"5.0-rc.2"});
   return py;
 }
 ready = initialise();

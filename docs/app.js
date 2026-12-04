@@ -11,7 +11,7 @@ subjects.maths.examples.push("produit_scalaire([1,2],[3,4])","produit_vectoriel(
 subjects.maths.examples.push("partielle(x^2*y,x)","gradient(x^2+y^2,[x,y])","jacobienne([x*y,x+y],[x,y])","hessienne(x^2+y^2,[x,y])","divergence([x,y,z],[x,y,z])","rotationnel([-y,x,0],[x,y,z])","integrale_multiple(x+y,[x,y],[[0,1],[0,1]])","integrale_multiple(1,[x,y,z],[[0,1],[0,2],[0,3]])","points_critiques(x^2-y^2,[x,y])","edo(y,t,y,0,1)","edo2(0,1,0,t,0,1,0)","euler_num(y,t,y,0,1,1,10)","rk4_num(y,t,y,0,1,1,100)","systeme_rk4([v,-y],t,[y,v],0,[1,0],10,200)","laplace(exp(-2*t),t,p)","inverse_laplace(1/p,p,t)","fourier(exp(-pi*x^2),x,k)","inverse_fourier(exp(-pi*k^2),k,x)");
 subjects.maths.examples.push("descriptives([1,2,3,4,5])","quantile([1,2,3,4],1/4)","correlation([1,2,3],[2,4,6])","regression([1,2,3,4],[2,3,7,8])","regression([-2,-1,0,1,2],[4,1,0,1,4],2)","normale(1.96)","normale_intervalle(-1,1)","normale_quantile(0.975)","poisson(3,2)","binomiale_cdf(10,1/2,4)","exponentielle(2,1)","ic_moyenne([10,12,13,11,14])","ic_proportion(45,100)","test_student([10,12,13,11,14],10)","newton_num(x^2-2,x,1)","dichotomie(x^2-2,x,1,2)","integrale_num(sin(x),x,0,pi)");
 subjects.maths.examples.push('inegalite(x^2,"<",4,x)',"domaine(sqrt(x-1),x)","domaine_fraction(x-1,x-1,x)","complexe(3+4*I)","racines_complexes(1,4)","division_poly(x^3+1,x+1,x)","fractions_partielles(1/(x*(x+1)),x)","poly_racines((x-1)^2*(x+2),x)","rang([[1,2],[2,4]])","echelon([[1,2],[3,4]])","valeurs_propres([[2,1],[1,2]])","diagonalisation([[2,1],[1,2]])","serie_infinie(1/2^k,k,1)","variations(x^2-4*x+3,1,x)","variations(x^2+1,x-1,x)");
-subjects.maths.examples.push("curves([sin(x),cos(x)],x,-6,6)","intersection(x^2,1,x,-2,2)","tangente(x^2,x,1,-2,2)","surface(sin(x)*cos(y),x,y,-3,3,-3,3)","suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
+subjects.maths.examples.push("implicite(x^2+y^2-4,x,y,-3,3,-3,3)","implicite(x^2-y^2-1,x,y,-4,4,-4,4)","implicite(y^2-x^3+x,x,y,-3,3,-3,3)","curves([sin(x),cos(x)],x,-6,6)","intersection(x^2,1,x,-2,2)","tangente(x^2,x,1,-2,2)","surface(sin(x)*cos(y),x,y,-3,3,-3,3)","suite_arith(2,3,4)","suite_geo(2,3,4)","stats([1,2,3])","taylor(exp(x),x,0,4)");
 subjects.physique.description="Mécanique, solveur nodal DC/AC, électromagnétisme, fluides, thermodynamique, orbitales, relativité, quantique et incertitudes. Unités SI sauf indication.";
 subjects.physique.examples.push('constante("G")','constante("k_B")','planete("Mars")','planete("Terre","gravite")');
 subjects.physique.examples.push("circuit_noeuds(3,[[1,2,100],[2,0,100]],[[1,0,10]],[])","circuit_noeuds(2,[[1,0,2*I]],[[1,0,10]],[])","impedance_rlc(10,0.01,1e-6,1000)","puissance_ac(10+5*I,20)","coulomb(1e-6,-1e-6,0.1)","champ_electrique(1e-6,0.1)","force_lorentz(2,[1,0,0],[0,0,0],[0,0,3])","induction(100,0,0.01,0.1)","hydrostatique(1000,9.81,10,101325)","archimede(1000,0.01)","bernoulli(100000,1000,0,0,2,0)","reynolds(1000,1,0.01,0.001)","poiseuille(100,0.001,1,0.001)","carnot(600,300)","travail_isotherme(1,300,1,2)","vis_viva(5.972e24,7e6,7e6)","energie_relativiste(1,0.8*c)","puits_quantique(1,9.109e-31,1e-9)","propagation(x*y,[x,y],[2,3],[0.1,0.2])");
@@ -36,7 +36,7 @@ const frenchExamples={
   svt:["Calcule le croisement génétique AaBb avec AaBb","Traduis ARN AUGGCUUAA","Analyse l'ADN ACGTGCTA","Trouve l'âge d'une roche dont il reste 25 % de l'isotope initial, demi-vie de 5730 ans"]
 };
 let worker,busy=false,ready=false,serial=0,pending=null,timer=null,bootTimer=null;
-let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
+let history=[];try{const saved=JSON.parse(localStorage.getItem("scientifique-history")||"[]");if(Array.isArray(saved))history=saved.filter(e=>e&&typeof e.expression==="string"&&typeof e.text==="string").slice(0,40)}catch{}
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 let activeSubject="maths";
 function showSubject(key){
@@ -77,9 +77,85 @@ function renderExamples(){
 $("exampleSearch").addEventListener("input",renderExamples);
 $("inputMode").addEventListener("change",()=>{const mode=$("inputMode").value;$("expression").placeholder=mode==="commande"?"derivative(x^3,x)":"Calcule la dérivée de x² sin(x)";renderExamples()});
 for(const [key,subject] of Object.entries(subjects)){const b=make("button",subject.name);b.dataset.key=key;b.onclick=()=>showSubject(key);$("subjects").append(b)}
-for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
-  const b=make("button",token);b.type="button";b.onclick=()=>{const el=$("expression");el.setRangeText(token,el.selectionStart,el.selectionEnd,"end");el.focus()};$("keys").append(b)
+function insertMathTemplate(value,start,end,before,after="",limit=500){
+  const selected=value.slice(start,end),inserted=before+selected+after;
+  if(value.length-(end-start)+inserted.length>limit)return null;
+  const cursor=start+before.length+selected.length;
+  return {value:value.slice(0,start)+inserted+value.slice(end),cursor};
 }
+function insertMathKey(before,after=""){
+  const input=$("expression"),next=insertMathTemplate(input.value,input.selectionStart,input.selectionEnd,before,after,input.maxLength);
+  if(!next){$("keyStatus").textContent="Expression limitée à "+input.maxLength+" caractères.";return;}
+  input.value=next.value;input.focus();input.setSelectionRange(next.cursor,next.cursor);$("keyStatus").textContent="";
+}
+for(const token of ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","^","+","(",")","x",",","pi","sqrt(","sin(","cos("]){
+  const b=make("button",token);b.type="button";b.onclick=()=>{const input=$("expression"),start=input.selectionStart,end=input.selectionEnd;if(input.value.length-(end-start)+token.length>input.maxLength){$("keyStatus").textContent="Expression trop longue.";return;}input.setRangeText(token,start,end,"end");input.focus();$("keyStatus").textContent=""};$("keys").append(b)
+}
+const mathTemplates=[
+ ["Fraction","(",")/()"],["Puissance","(",")^()"],["Racine","sqrt(",")"],["Valeur absolue","abs(",")"],
+ ["Logarithme","log(",")"],["Exponentielle","exp(",")"],["Tangente","tan(",")"],
+ ["Dérivée","derivative(",",x)"],["Intégrale","integrate(",",x)"],["Équation","solve(",",x)"],
+ ["Somme","sum(",",k,1,10)"],["Parenthèses","(",")"]
+];
+for(const [label,before,after] of mathTemplates){const button=make("button",label);button.type="button";button.onclick=()=>insertMathKey(before,after);$("mathTemplates").append(button);}
+$("expression").addEventListener("input",()=>$("keyStatus").textContent="");
+function matrixCommand(cells,operation){
+  if(!Array.isArray(cells)||cells.length<1||cells.length>6||!Array.isArray(cells[0])||cells[0].length<1||cells[0].length>6||cells.some(row=>!Array.isArray(row)||row.length!==cells[0].length))throw Error("Dimensions de matrice invalides.");
+  const operations=["matrix","det","inverse","rang","echelon"];
+  if(!operations.includes(operation))throw Error("Opération inconnue.");
+  if(["det","inverse"].includes(operation)&&cells.length!==cells[0].length)throw Error("Une matrice carrée est nécessaire.");
+  const rows=cells.map(row=>row.map(raw=>{
+    const v=String(raw).trim().replace(",",".");
+    if(v.length>24||!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/[+-]?\d+)?$/.test(v)||(/\/[+-]?0+$/.test(v)))throw Error("Chaque cellule doit contenir un nombre ou une fraction non nulle au dénominateur.");
+    return v;
+  }));
+  const array="["+rows.map(r=>"["+r.join(",")+"]").join(",")+"]";
+  const command=["det","inverse"].includes(operation)?operation+"(matrix("+array+"))":operation+"("+array+")";
+  if(command.length>500)throw Error("Commande trop longue (500 caractères maximum).");
+  return command;
+}
+function renderMatrixEditor(){
+  const grid=$("matrixCells"),r=Number($("matrixRows").value),c=Number($("matrixCols").value),old=new Map([...grid.querySelectorAll("input")].map(x=>[x.name,x.value]));
+  grid.replaceChildren();grid.style.gridTemplateColumns="repeat("+c+",minmax(0,1fr))";
+  for(let i=0;i<r;i++)for(let j=0;j<c;j++){const input=document.createElement("input");input.type="text";input.name=i+":"+j;input.value=old.get(input.name)??"0";input.maxLength=24;input.setAttribute("aria-label","Ligne "+(i+1)+", colonne "+(j+1));input.style.minWidth="0";input.style.width="100%";grid.append(input);}
+}
+$("matrixRows").addEventListener("change",renderMatrixEditor);
+$("matrixCols").addEventListener("change",renderMatrixEditor);
+$("matrixInsert").onclick=()=>{
+  try{
+    const r=Number($("matrixRows").value),c=Number($("matrixCols").value),inputs=[...$("matrixCells").querySelectorAll("input")];
+    const command=matrixCommand(Array.from({length:r},(_,i)=>inputs.slice(i*c,(i+1)*c).map(x=>x.value)),$("matrixOperation").value);
+    const input=$("expression");if(input.value.trim()&&input.value!==command&&!confirm("Remplacer l’expression actuelle par cette matrice ?"))return;
+    $("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));input.value=command;input.focus();$("matrixStatus").textContent="Commande insérée.";
+  }catch(error){$("matrixStatus").textContent=error.message;}
+};
+renderMatrixEditor();
+
+function geometryCommand(operation,values){
+ const definitions={distance_points:4,cercle:3,projection:4,translation:4,rotation2d:3};
+ if(!Object.hasOwn(definitions,operation)||values.length!==definitions[operation])throw Error("Construction inconnue.");
+ const v=values.map(raw=>{const x=String(raw).trim().replace(",",".");if(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(x)||!Number.isFinite(Number(x))||Math.abs(Number(x))>1000000)throw Error("Coordonnées numériques entre −1 000 000 et 1 000 000 attendues.");return String(Number(x));});
+ const a="["+v[0]+","+v[1]+"]",b="["+v[2]+","+v[3]+"]";
+ if(operation==="cercle"){if(Number(v[2])<=0)throw Error("Le rayon doit être strictement positif.");return "cercle("+a+","+v[2]+")";}
+ if(operation==="rotation2d")return "rotation2d("+a+","+v[2]+"*pi/180)";
+ if(operation==="projection"&&Number(v[2])===0&&Number(v[3])===0)throw Error("La direction ne doit pas être nulle.");
+ return operation+"("+a+","+b+")";
+}
+const geometryFields={distance_points:["A : x","A : y","B : x","B : y"],cercle:["Centre : x","Centre : y","Rayon"],projection:["Vecteur u : x","Vecteur u : y","Direction v : x","Direction v : y"],translation:["Point : x","Point : y","Déplacement : x","Déplacement : y"],rotation2d:["Point : x","Point : y","Angle (degrés)"]};
+function renderGeometryEditor(){
+ const area=$("geometryFields"),operation=$("geometryOperation").value;area.replaceChildren();$("geometryStatus").textContent="";
+ const defaults=operation==="cercle"?[0,0,2]:operation==="rotation2d"?[2,0,90]:[0,0,3,4];
+ for(const [i,name] of geometryFields[operation].entries()){const label=make("label",name),input=document.createElement("input");input.type="text";input.inputMode="decimal";input.maxLength=20;input.value=String(defaults[i]);label.append(input);area.append(label);}
+}
+$("geometryOperation").addEventListener("change",renderGeometryEditor);
+$("geometryInsert").onclick=()=>{
+ try{const command=geometryCommand($("geometryOperation").value,[...$("geometryFields").querySelectorAll("input")].map(x=>x.value));
+ const input=$("expression");if(input.value.trim()&&input.value!==command&&!confirm("Remplacer l’expression actuelle par cette construction ?"))return;
+ $("inputMode").value="commande";$("inputMode").dispatchEvent(new Event("change"));input.value=command;input.focus();$("geometryStatus").textContent="Construction insérée. Clique sur Calculer pour afficher le résultat et le graphique.";
+ }catch(error){$("geometryStatus").textContent=error.message;}
+};
+renderGeometryEditor();
+
 function updateButtons(){$("submit").disabled=!ready||busy;$("cancel").disabled=!busy;$("retryEngine").hidden=ready||busy}
 function start(){
   clearTimeout(timer);clearTimeout(bootTimer);worker?.terminate();pending=null;ready=false;busy=false;updateButtons();$("retryEngine").hidden=true;$("status").textContent="Chargement de SymPy…";
@@ -89,7 +165,7 @@ function start(){
     if(current!==worker)return;
     if(data.type==="ready"){clearTimeout(bootTimer);ready=true;$("status").textContent="Moteur prêt · "+data.count+" contrôles rapides";updateButtons()}
     if(data.type==="fatal"){engineFailure(data.error)}
-    if(data.type==="result"&&data.id===pending?.id){clearTimeout(timer);const expression=pending.expression;pending=null;busy=false;updateButtons();display(data.result,expression)}
+    if(data.type==="result"&&data.id===pending?.id){clearTimeout(timer);const {expression,mode}=pending;pending=null;busy=false;updateButtons();display(data.result,expression,mode)}
   };
   current.onerror=event=>{if(current!==worker)return;engineFailure(event.message)};
 }
@@ -112,7 +188,7 @@ function mathNode(markup){
   }
   return clean(parsed.documentElement);
 }
-function display(result,expression){
+function display(result,expression,mode){
   if(result.error){showError(result.error);return}
   showInterpretation(result.interpreted);
   if($("learningMode").checked){
@@ -125,14 +201,14 @@ function display(result,expression){
     hintButton.type=reveal.type="button";hintButton.className="secondary";
     let next=0;hintButton.disabled=hints.length===0;
     hintButton.onclick=()=>{if(next<hints.length)list.append(make("li",hints[next++]));hintButton.disabled=next>=hints.length};
-    reveal.onclick=()=>renderSolution(result,expression);
+    reveal.onclick=()=>renderSolution(result,expression,mode);
     const controls=make("div","");controls.className="actions";controls.append(hintButton,reveal);$("steps").append(controls);
     return;
   }
-  renderSolution(result,expression);
+  renderSolution(result,expression,mode);
 }
 function showInterpretation(command){const el=$("interpreted");el.hidden=!command;el.textContent=command?"Commande interprétée : "+command:""}
-function renderSolution(result,expression){
+function renderSolution(result,expression,mode){
   const math=mathNode(result.mathml);
   if(math && math.textContent.trim()){
     const area=make("div","");area.className="math-result";area.append(math);
@@ -160,11 +236,17 @@ function renderSolution(result,expression){
   if(Array.isArray(result.alignment)&&result.alignment.length===3){const panel=make("div","");panel.className="alignment-panel";panel.append(make("h3","Alignement des séquences"));const pre=make("pre",result.alignment.join("\n"));panel.append(pre);$("result").append(panel)}
   if(result.molecule){const panel=make("div","");panel.className="molecule-panel";panel.append(make("h3","Connectivité moléculaire (2D)"));try{panel.append(MoleculeView.draw(result.molecule));panel.append(make("p","Schéma topologique : ni angles physiques, ni stéréochimie."))}catch(error){panel.append(make("p","Schéma indisponible : "+error.message))}$("result").append(panel)}
   Graph.set(result);
-  history.unshift({expression,mode:$("inputMode").value,text:String(result.text).slice(0,500)});history=history.slice(0,40);save();
+  history.unshift({expression,mode,text:String(result.text).slice(0,500)});history=history.slice(0,40);save();
 }
 function save(){try{localStorage.setItem("scientifique-history",JSON.stringify(history))}catch{}renderHistory()}
-function renderHistory(){$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("inputMode").value=["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
-$("clear").onclick=()=>{history=[];save()};
+function renderHistory(){$("exportHistory").disabled=!history.length;$("history").replaceChildren(...history.map(entry=>{const b=make("button",entry.expression+" → "+entry.text);b.className="entry";b.onclick=()=>{$("inputMode").value=["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto";$("inputMode").dispatchEvent(new Event("change"));$("expression").value=entry.expression;$("expression").focus()};return b}));if(!history.length)$("history").append(make("p","Aucun calcul enregistré."))}
+$("exportHistory").onclick=()=>{
+  if(!history.length)return;
+  const report=history.map((entry,i)=>[String(i+1)+". "+entry.expression,"Mode : "+(["auto","francais","commande"].includes(entry.mode)?entry.mode:"auto"),"Résultat : "+entry.text].join("\n")).join("\n\n");
+  const url=URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="historique-scientifique.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$("clear").onclick=()=>{if(history.length&&confirm("Effacer tout l’historique local ?")){history=[];save()}};
 $("form").onsubmit=event=>{event.preventDefault();if(!ready||busy)return;const expression=$("expression").value.trim();if(!expression)return;busy=true;pending={id:++serial,expression,mode:$("inputMode").value};showInterpretation(null);$("result").replaceChildren(make("p","Calcul en cours…"));$("steps").replaceChildren();Graph.clear();updateButtons();worker.postMessage(pending);timer=setTimeout(()=>{if(busy){showError("Calcul interrompu après 45 secondes. Essaie une expression plus simple.");start()}},45000)};
 $("expression").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}};
 $("cancel").onclick=()=>{worker.terminate();pending=null;showError("Calcul annulé.");start()};

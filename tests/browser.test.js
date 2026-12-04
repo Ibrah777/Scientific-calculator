@@ -26,6 +26,10 @@ const server=http.createServer((req,res)=>{
     await page.locator("#expression").fill("2+3");await page.locator("#submit").click();
     await page.waitForFunction(()=>document.getElementById("result").textContent.includes("5")&&!document.getElementById("submit").disabled,null,{timeout:60000});
     assert.equal(await page.locator("#result .error").count(),0);
+    await page.locator("#expression").fill("derivative(x+y^12,x,0,y,12)");
+    await page.locator("#submit").click();
+    await page.waitForFunction(()=>document.getElementById("result").textContent.includes("479001600")&&!document.getElementById("submit").disabled,null,{timeout:60000});
+    console.log("OK dérivation avec un ordre nul et un ordre douze");
     await page.locator("#expression").fill("surface(x*y,x,y,-1,1,-1,1)");await page.locator("#submit").click();
     await page.locator("#graph").waitFor({state:"visible",timeout:60000});
     await page.getByRole("button",{name:"Surface / maillage"}).click();
