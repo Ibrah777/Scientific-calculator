@@ -1,12 +1,22 @@
 "use strict";
 (()=>{
 const M=ExerciseModel,$=id=>document.getElementById(id),make=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a};
-const key="scientific-exercise-history-v1";
+const key="scientific-exercise-history-v1",seriesKey="scientific-exercise-series-v1";
 let history=[];try{history=M.loadHistory(JSON.parse(localStorage.getItem(key)||"[]"))}catch{}
 let q=null,hints=0,worker=null,ready=false,busy=false,id=0,timeout=null,boot=null,graded=false,revealed=false,reviewing=false,series=null;
 function status(text){$("exStatus").textContent=text}
 function feedback(text,cls=""){$("exFeedback").textContent=text;$("exFeedback").className=cls}
 function save(){try{localStorage.setItem(key,JSON.stringify(history))}catch{status("Stockage local indisponible")}}
+function readSeries(){
+ try{return M.loadSeries(JSON.parse(localStorage.getItem(seriesKey)))}catch{return null}
+}
+function saveSeries(){
+ try{
+   if(series)localStorage.setItem(seriesKey,JSON.stringify(M.seriesSnapshot(series)));
+   else localStorage.removeItem(seriesKey);
+   $("exSeriesStorage").hidden=true;
+ }catch{$("exSeriesStorage").hidden=false}
+}
 function pending(){return M.reviewQueue(history,$("exSubject").value,Number($("exLevel").value))}
 function nextReview(){return pending().find(row=>!reviewing||revealed||row.id!==q?.id||row.seed!==q?.seed)}
 function stats(){const s=M.stats(history,$("exSubject").value);$("exStats").textContent=s.correct+" / "+s.total+" exercices réussis au premier essai";$("exProgress").max=Math.max(1,s.total);$("exProgress").value=s.correct;const count=pending().length;$("exReviewCount").textContent=count===0?"Aucun exercice à revoir pour ces filtres.":count===1?"1 exercice à revoir pour ces filtres.":count+" exercices à revoir pour ces filtres."}
@@ -62,7 +72,7 @@ function track(correct,outcome=correct?"correct":"incorrect"){
  }
  if(graded)return;graded=true;
  if(series)series.results.push({title:q.title,outcome});
- history.unshift({id:q.id,seed:q.seed,correct,date:new Date().toISOString()});history=history.slice(0,200);save();stats();buttons()}
+ history.unshift({id:q.id,seed:q.seed,correct,date:new Date().toISOString()});history=history.slice(0,200);save();if(series)saveSeries();stats();buttons()}
 $("exForm").onsubmit=e=>{e.preventDefault();if(!q||revealed||(series&&graded))return;try{const answer=$("exAnswer").value.trim().replace(/(?<=\d),(?=\d)/g,".");send(M.gradeCommand(q,answer,$("exUnit").value),r=>{track(r.correct===true);feedback(r.correct?(reviewing?"Réponse correcte. Exercice révisé.":"Réponse correcte."):"À corriger : vérifie la méthode et les unités.",r.correct?"ex-correct":"ex-incorrect")})}catch(error){feedback(error.message,"ex-incorrect")}};
 $("exHint").onclick=()=>{if(!q)return;if(hints<q.hints.length)$("exHints").append(make("li",q.hints[hints++]));else feedback("Tous les indices sont affichés.")};
 $("exReveal").onclick=()=>{if(!q)return;send(q.command,r=>{track(false,"revealed");revealed=true;$("exCorrection").hidden=false;$("exResult").textContent=r.text+(q.unit==="1"?"":" "+q.unit);$("exSteps").replaceChildren(...(r.steps?.length?r.steps:["Calcul : "+q.command]).map(s=>make("li",s)));$("exOpen").href="index.html?commande="+encodeURIComponent(q.command);feedback("Correction affichée.");buttons()})};
@@ -73,31 +83,39 @@ $("exReview").onclick=()=>{
  $("exType").value=row.id;showExercise(M.generate(row.id,row.seed),true);
  $("exAnswer").focus();
 };
-function showSeriesQuestion(){
+function showSeriesQuestion(restoring=false){
  const question=series.questions[series.index];
- $("exType").value=question.id;showExercise(question);$("exAnswer").focus();
+ $("exType").value=question.id;showExercise(question);
+ if(restoring){
+   const outcome=series.results[series.index]?.outcome;
+   graded=!!outcome;
+   const messages={correct:"Réponse correcte déjà comptée.",incorrect:"Premier essai déjà compté. Tu peux revoir la correction.",revealed:"Correction déjà consultée. Tu peux l’afficher de nouveau."};
+   feedback(outcome?messages[outcome]:"Série reprise à l’exercice "+(series.index+1)+".",outcome==="correct"?"ex-correct":"");
+   buttons();
+ }else $("exAnswer").focus();
 }
 $("exSeriesStart").onclick=()=>{
  if(busy||series)return;
  try{
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-   const questions=M.createSeries($("exSubject").value,Number($("exLevel").value),seed);
-   series={questions,index:0,results:[]};$("exSeriesSummary").hidden=true;showSeriesQuestion();
+   const subject=$("exSubject").value,level=Number($("exLevel").value);
+   const questions=M.createSeries(subject,level,seed);
+   series={subject,level,questions,index:0,results:[]};saveSeries();$("exSeriesSummary").hidden=true;showSeriesQuestion();
  }catch(error){feedback(error.message,"ex-incorrect")}
 };
 $("exSeriesNext").onclick=()=>{
  if(!series||busy)return;
  if(!graded)series.results.push({title:q.title,outcome:"skipped"});
- if(series.index+1<series.questions.length){series.index++;showSeriesQuestion();return}
+ if(series.index+1<series.questions.length){series.index++;saveSeries();showSeriesQuestion();return}
  const {results}=series,counts=M.seriesTotals(results),labels={correct:"Réussi",incorrect:"À revoir",revealed:"Correction consultée",skipped:"Passé"};
- series=null;newExercise();
+ series=null;saveSeries();newExercise();
  $("exSeriesScore").textContent=counts.correct+" / "+results.length+" au premier essai";
  $("exSeriesDetails").replaceChildren(...results.map(row=>make("li",row.title+" : "+labels[row.outcome])));
  $("exSeriesSummary").hidden=false;$("exSeriesSummaryTitle").focus();
 };
 $("exSeriesStop").onclick=()=>{
  if(!series||busy)return;
- series=null;newExercise();feedback("Série arrêtée. Les essais déjà évalués restent dans la progression locale.");
+ series=null;saveSeries();newExercise();feedback("Série arrêtée. Les essais déjà évalués restent dans la progression locale.");
  $("exSeriesStart").focus();
 };
 $("exClear").onclick=()=>{
@@ -106,5 +124,10 @@ $("exClear").onclick=()=>{
    if(reviewing)newExercise();else buttons();
  }
 };
-variants();start();
+const savedSeries=readSeries();
+if(savedSeries){
+ $("exSubject").value=savedSeries.subject;$("exLevel").value=String(savedSeries.level);
+ variants();series=savedSeries;showSeriesQuestion(true);
+}else variants();
+start();
 })();

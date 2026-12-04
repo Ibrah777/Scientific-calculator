@@ -73,11 +73,27 @@ const ExerciseModel=(()=>{
     }
     return questions;
   }
+  const outcomes=["correct","incorrect","revealed","skipped"];
+  function seriesSnapshot({subject,level,index,questions,results}){
+    return {subject,level,index,questions:questions.map(({id,seed})=>({id,seed})),outcomes:results.map(row=>row.outcome)};
+  }
+  function loadSeries(raw){
+    if(!raw||!Number.isInteger(raw.level)||raw.level<0||raw.level>3||
+      !Number.isInteger(raw.index)||raw.index<0||raw.index>=5||!Array.isArray(raw.questions)||raw.questions.length!==5||
+      !Array.isArray(raw.outcomes)||![raw.index,raw.index+1].includes(raw.outcomes.length)||
+      raw.outcomes.some((outcome,i)=>!outcomes.includes(outcome)||(i===raw.index&&outcome==="skipped")))return null;
+    try{
+      const questions=raw.questions.map(({id,seed})=>generate(id,seed));
+      if(!questions.every(q=>(raw.subject==="Toutes"||q.subject===raw.subject)&&(!raw.level||q.level===raw.level)))return null;
+      const results=raw.outcomes.map((outcome,i)=>({title:questions[i].title,outcome}));
+      return {subject:raw.subject,level:raw.level,index:raw.index,questions,results};
+    }catch{return null}
+  }
   function seriesTotals(results){
     const totals={correct:0,incorrect:0,revealed:0,skipped:0};
     for(const row of results)if(Object.hasOwn(totals,row.outcome))totals[row.outcome]++;
     return totals;
   }
-  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats,reviewQueue,markReviewed,createSeries,seriesTotals};
+  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats,reviewQueue,markReviewed,createSeries,seriesTotals,seriesSnapshot,loadSeries};
 })();
 if(typeof module!=="undefined")module.exports=ExerciseModel;
