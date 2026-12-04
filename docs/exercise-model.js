@@ -33,8 +33,27 @@ const ExerciseModel=(()=>{
     const cmd="corriger_exercice("+[q.command,answer.trim(),unit,q.unit,q.kind].map(JSON.stringify).join(",")+")";
     if(cmd.length>500)throw Error("Réponse trop longue.");return cmd;
   }
-  function loadHistory(raw){if(!Array.isArray(raw))return [];return raw.filter(x=>x&&templates.some(t=>t[0]===x.id)&&typeof x.correct==="boolean"&&Number.isInteger(x.seed)&&x.seed>=0&&x.seed<=4294967295&&typeof x.date==="string").slice(0,200)}
+  function loadHistory(raw){
+    if(!Array.isArray(raw))return [];
+    return raw.filter(x=>x&&templates.some(t=>t[0]===x.id)&&typeof x.correct==="boolean"&&Number.isInteger(x.seed)&&x.seed>=0&&x.seed<=4294967295&&typeof x.date==="string").slice(0,200).map(({id,seed,correct,date,reviewed})=>({id,seed,correct,date,...(!correct&&reviewed===true?{reviewed:true}:{})}));
+  }
   function stats(history,subject="Toutes"){const rows=history.filter(x=>subject==="Toutes"||templates.find(t=>t[0]===x.id)[1]===subject);return {total:rows.length,correct:rows.filter(x=>x.correct).length}}
-  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats};
+  function reviewQueue(history,subject="Toutes",level=0){
+    const seen=new Set(),pending=[];
+    for(const row of history){
+      const key=row.id+":"+row.seed;
+      if(seen.has(key))continue;
+      seen.add(key);
+      const t=templates.find(t=>t[0]===row.id);
+      if(t&&!row.correct&&!row.reviewed&&(subject==="Toutes"||t[1]===subject)&&(!level||t[2]===level))pending.push(row);
+    }
+    return pending;
+  }
+  function markReviewed(history,id,seed){
+    const i=history.findIndex(x=>x.id===id&&x.seed===seed);
+    if(i<0||history[i].correct||history[i].reviewed)return history;
+    return history.map((row,j)=>j===i?{...row,reviewed:true}:row);
+  }
+  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats,reviewQueue,markReviewed};
 })();
 if(typeof module!=="undefined")module.exports=ExerciseModel;

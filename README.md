@@ -2,6 +2,10 @@
 
 Application scientifique indépendante pour les mathématiques, la physique, la chimie et les SVT. Le but est de réunir calcul exact, modèles scientifiques, visualisation et méthodes de résolution pour les études.
 
+## Phase 6 — Enrichissement pédagogique
+
+Dans **Entraînement → Révision ciblée**, reprends les variantes ratées au premier essai ou dont tu as consulté directement la correction. La liste respecte les filtres de discipline et de difficulté. Une bonne réponse retire la variante de la liste sans modifier le score au premier essai ; consulter la correction ne suffit pas. Historique local, sans compte ni stockage de la réponse saisie. Ce premier lot est en validation.
+
 ## Version 5.0 RC2 (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.

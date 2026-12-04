@@ -21,4 +21,27 @@ test("Rejet d'unité non proposée",()=>assert.throws(()=>M.gradeCommand(M.gener
 test("Rejet de réponse vide",()=>assert.throws(()=>M.gradeCommand(M.generate("force",1),"","N")));
 test("Rejet d'identifiant inconnu",()=>assert.throws(()=>M.generate("inconnu",1)));
 test("Historique validé",()=>{const h=M.loadHistory([{id:"force",seed:1,correct:true,date:"2026-01-01"},{id:"bad",seed:1,correct:true,date:"2026-01-01"}]);assert.equal(h.length,1);assert.deepEqual(M.stats(h,"Physique"),{total:1,correct:1});assert.deepEqual(M.stats(h,"SVT"),{total:0,correct:0})});
+const attempt=(id,seed,correct=false)=>({id,seed,correct,date:"2026-01-01"});
+test("Révision : variantes exactes, discipline et difficulté",()=>{
+ const h=M.loadHistory([attempt("force",5),attempt("derivative",2),attempt("energy",3),attempt("force",5),attempt("force",1,true)]);
+ assert.deepEqual(M.reviewQueue(h).map(x=>[x.id,x.seed]),[["force",5],["derivative",2],["energy",3]]);
+ assert.deepEqual(M.reviewQueue(h,"Physique",2).map(x=>x.id),["energy"]);
+ assert.deepEqual(M.generate(M.reviewQueue(h)[0].id,M.reviewQueue(h)[0].seed),M.generate("force",5));
+});
+test("Révision : retirer la variante sans réécrire le premier essai",()=>{
+ const h=[attempt("force",5),attempt("force",1,true),attempt("force",5)];
+ const updated=M.markReviewed(h,"force",5),restored=M.loadHistory(JSON.parse(JSON.stringify(updated)));
+ assert.equal(h[0].reviewed,undefined);
+ assert.equal(restored[0].reviewed,true);
+ assert.deepEqual(M.stats(restored),M.stats(h));
+ assert.deepEqual(M.reviewQueue(restored),[]);
+ assert.strictEqual(M.markReviewed(updated,"force",5),updated);
+ assert.strictEqual(M.markReviewed(updated,"force",1),updated);
+ assert.strictEqual(M.markReviewed(updated,"force",0),updated);
+});
+test("Révision : ignorer les marqueurs non booléens et un ancien échec remplacé",()=>{
+ const invalid={...attempt("force",1),reviewed:"true"};
+ const h=M.loadHistory([attempt("force",2,true),attempt("force",2),invalid]);
+ assert.deepEqual(M.reviewQueue(h),[attempt("force",1)]);
+});
 console.log(n+" tests entraînement réussis");
