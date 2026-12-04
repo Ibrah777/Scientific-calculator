@@ -63,7 +63,7 @@
   $("labPNG").onclick=()=>{if(data)canvas.toBlob(b=>{if(b)download(b,key+".png")},"image/png")};
   $("labCSV").onclick=()=>{if(!data)return;download(new Blob([S.csv(data)],{type:"text/csv;charset=utf-8"}),key+".csv")};
   function scenarioStatus(s){$("labScenarioStatus").textContent=s}
-  function renderSaved(){const previous=$("labSaved").value;$("labSaved").replaceChildren(...saved.map((s,i)=>{const o=make("option",s.title+" · "+models[s.model].title);o.value=String(i);return o}));if(saved[Number(previous)])$("labSaved").value=previous;for(const id of ["labLoad","labDelete","labExport"])$(id).disabled=!saved.length}
+  function renderSaved(){const previous=$("labSaved").value;$("labSaved").replaceChildren(...saved.map((s,i)=>{const o=make("option",s.title+" · "+models[s.model].title);o.value=String(i);return o}));if(previous!==""&&saved[Number(previous)])$("labSaved").value=previous;for(const id of ["labLoad","labDelete","labExport"])$(id).disabled=!saved.length}
   function persist(){try{localStorage.setItem(S.key,JSON.stringify(saved));return true}catch{scenarioStatus("Stockage indisponible : exporte le scénario.");return false}}
   function snapshot(){return S.create(key,$("labScenarioName").value.trim()||models[key].title,values,models,evaluate)}
   function selected(){return $("labSaved").value===""?null:saved[Number($("labSaved").value)]}
