@@ -5,21 +5,23 @@ const Graph=(()=>{
   const palette=["#a9b9ff","#f7a963","#7edbc3","#ed9dce","#e3d879"];
   let data=null,view=null,initial=null,az=.65,el=.7,drag=null,frame=0,progress=1,solid=true;
   const w=canvas.width,h=canvas.height,p=50;
-  function clear(){cancelAnimationFrame(frame);frame=0;data=null;drag=null;canvas.hidden=true;controls.hidden=true;legend.replaceChildren();if(readout)readout.textContent=""}
+  let showGrid=true,showPoints=true,hiddenCurves=new Set();
+  function clear(){cancelAnimationFrame(frame);frame=0;data=null;drag=null;hiddenCurves.clear();canvas.hidden=true;controls.hidden=true;legend.replaceChildren();if(readout)readout.textContent=""}
   function set(result){
     clear();
     const curves=result.curves||(result.points?[{label:result.text,points:result.points}]:[]);
     if(!curves.length&&!result.surface)return;
     data={curves,mesh:result.surface,markers:result.markers||[],scatter:result.scatter||[],equalAxes:!!result.equalAxes,animated:!!result.animation};
     canvas.hidden=false;controls.hidden=false;az=.65;el=.7;progress=1;
-    document.getElementById("replay").hidden=!data.animated;surfaceMode.hidden=!data.mesh;
+    document.getElementById("replay").hidden=!data.animated;surfaceMode.hidden=!data.mesh;gridToggle.hidden=pointsToggle.hidden=!!data.mesh;
     if(!data.mesh){
       const all=curves.flatMap(c=>c.points).concat(data.scatter,data.markers).filter(p=>Array.isArray(p)&&Number.isFinite(p[0]));
       const xs=all.map(p=>p[0]).filter(Number.isFinite),ys=all.map(p=>p[1]).filter(Number.isFinite);
       let xmin=xs.length?Math.min(...xs):-1,xmax=xs.length?Math.max(...xs):1,ymin=ys.length?Math.min(...ys):-1,ymax=ys.length?Math.max(...ys):1;
+      if(Array.isArray(result.graphBounds)&&result.graphBounds.length===4&&result.graphBounds.every(Number.isFinite)){[xmin,xmax,ymin,ymax]=result.graphBounds;}
       if(xmin===xmax){xmin-=1;xmax+=1}if(ymin===ymax){ymin-=1;ymax+=1}
       if(data.equalAxes){const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;const units=Math.max((xmax-xmin)/(w-2*p),(ymax-ymin)/(h-2*p))*1.15;initial={xmin:cx-units*(w-2*p)/2,xmax:cx+units*(w-2*p)/2,ymin:cy-units*(h-2*p)/2,ymax:cy+units*(h-2*p)/2}}else{const dy=(ymax-ymin)*.07;initial={xmin,xmax,ymin:ymin-dy,ymax:ymax+dy}}view={...initial};
-      curves.forEach((c,i)=>{const label=document.createElement("span");label.textContent="● "+c.label;label.style.color=palette[i%palette.length];legend.append(label)});
+      curves.forEach((c,i)=>{const label=document.createElement("button");label.type="button";label.textContent="● "+c.label;label.style.color=palette[i%palette.length];label.setAttribute("aria-pressed","true");label.onclick=()=>{if(hiddenCurves.has(i))hiddenCurves.delete(i);else hiddenCurves.add(i);label.setAttribute("aria-pressed",String(!hiddenCurves.has(i)));label.style.opacity=hiddenCurves.has(i)?".5":"1";render();};legend.append(label)});
       if(data.scatter.length){const label=document.createElement("span");label.textContent="● Observations";label.style.color="#f7a963";legend.append(label)}
     }else{legend.textContent="Surface 3D · glisser pour tourner · axes normalisés";view={scale:1}}
     render();if(data.animated)replay();
@@ -30,15 +32,15 @@ const Graph=(()=>{
     const {xmin,xmax,ymin,ymax}=view;
     const X=x=>p+(x-xmin)/(xmax-xmin)*(w-2*p),Y=y=>h-p-(y-ymin)/(ymax-ymin)*(h-2*p);
     ctx.strokeStyle="#394661";ctx.fillStyle="#a9b5cf";
-    for(let i=0;i<=5;i++){const x=xmin+(xmax-xmin)*i/5,y=ymin+(ymax-ymin)*i/5;ctx.beginPath();ctx.moveTo(X(x),p);ctx.lineTo(X(x),h-p);ctx.moveTo(p,Y(y));ctx.lineTo(w-p,Y(y));ctx.stroke();ctx.fillText(x.toPrecision(3),X(x)-15,h-p+18);ctx.fillText(y.toPrecision(3),4,Y(y)+4)}
+    for(let i=0;i<=5;i++){const x=xmin+(xmax-xmin)*i/5,y=ymin+(ymax-ymin)*i/5;ctx.beginPath();ctx.moveTo(X(x),p);ctx.lineTo(X(x),h-p);ctx.moveTo(p,Y(y));ctx.lineTo(w-p,Y(y));if(showGrid)ctx.stroke();ctx.fillText(x.toPrecision(3),X(x)-15,h-p+18);ctx.fillText(y.toPrecision(3),4,Y(y)+4)}
     ctx.save();ctx.beginPath();ctx.rect(p,p,w-2*p,h-2*p);ctx.clip();
     ctx.strokeStyle="#7e8eaa";ctx.beginPath();if(xmin<=0&&xmax>=0){ctx.moveTo(X(0),p);ctx.lineTo(X(0),h-p)}if(ymin<=0&&ymax>=0){ctx.moveTo(p,Y(0));ctx.lineTo(w-p,Y(0))}ctx.stroke();
-    data.curves.forEach((c,i)=>{ctx.strokeStyle=palette[i%palette.length];ctx.lineWidth=2;ctx.beginPath();let last=null;
+    data.curves.forEach((c,i)=>{if(hiddenCurves.has(i))return;ctx.strokeStyle=palette[i%palette.length];ctx.lineWidth=2;ctx.beginPath();let last=null;
       for(const [x,y] of c.points){if(!Number.isFinite(x)||!Number.isFinite(y)){last=null;continue}if(last===null||(!data.equalAxes&&Math.abs(Y(y)-Y(last))>h*.65))ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));last=y}ctx.stroke()});
-    ctx.fillStyle="#f7a963";for(const [x,y] of data.scatter){if(!Number.isFinite(x)||!Number.isFinite(y))continue;ctx.beginPath();ctx.arc(X(x),Y(y),4,0,Math.PI*2);ctx.fill()}
-    const marks=[...data.markers];if(data.animated){const pts=data.curves[0].points;marks.push(pts[Math.round(progress*(pts.length-1))])}
+    ctx.fillStyle="#f7a963";for(const [x,y] of (showPoints?data.scatter:[])){if(!Number.isFinite(x)||!Number.isFinite(y))continue;ctx.beginPath();ctx.arc(X(x),Y(y),4,0,Math.PI*2);ctx.fill()}
+    const marks=showPoints?[...data.markers]:[];if(data.animated&&showPoints&&!hiddenCurves.has(0)){const pts=data.curves[0].points;marks.push(pts[Math.round(progress*(pts.length-1))])}
     ctx.fillStyle="#fff";for(const [x,y] of marks){ctx.beginPath();ctx.arc(X(x),Y(y),5,0,Math.PI*2);ctx.fill()}ctx.restore();
-    for(const [x,y] of data.markers){if(x>=xmin&&x<=xmax&&y>=ymin&&y<=ymax){ctx.fillStyle="#fff";ctx.fillText("("+x.toPrecision(4)+", "+y.toPrecision(4)+")",X(x)+8,Y(y)-8)}}
+    for(const [x,y] of (showPoints?data.markers:[])){if(x>=xmin&&x<=xmax&&y>=ymin&&y<=ymax){ctx.fillStyle="#fff";ctx.fillText("("+x.toPrecision(4)+", "+y.toPrecision(4)+")",X(x)+8,Y(y)-8)}}
   }
   function render3d(){
     const m=data.mesh,zs=m.z.flat().filter(Number.isFinite);if(!zs.length)return;
@@ -80,7 +82,9 @@ const Graph=(()=>{
   document.getElementById("graphReset").onclick=reset;
   document.getElementById("replay").onclick=replay;
   document.getElementById("graphExport").onclick=()=>{if(!data)return;canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="graphique.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},"image/png")};
+  function toggle(label,change){const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed","true");b.onclick=()=>{b.setAttribute("aria-pressed",String(change()));render();};controls.append(b);return b;}
+  const gridToggle=toggle("Grille",()=>showGrid=!showGrid),pointsToggle=toggle("Marqueurs",()=>showPoints=!showPoints);
   const surfaceMode=document.createElement("button");surfaceMode.type="button";surfaceMode.textContent="Surface / maillage";surfaceMode.hidden=true;surfaceMode.setAttribute("aria-pressed","true");surfaceMode.onclick=()=>{solid=!solid;surfaceMode.setAttribute("aria-pressed",String(solid));render()};controls.append(surfaceMode);
-  const csv=document.createElement("button");csv.type="button";csv.textContent="CSV";csv.onclick=()=>{if(!data)return;const rows=data.mesh?[["x","y","z"],...data.mesh.y.flatMap((y,j)=>data.mesh.x.map((x,i)=>[x,y,data.mesh.z[j][i]??""]))]:[["serie","x","y"],...data.curves.flatMap((c,i)=>c.points.map(([x,y])=>[i+1,x,y??""])),...data.scatter.map(([x,y])=>["observations",x,y])];const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="graphique.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};controls.append(csv);
+  const csv=document.createElement("button");csv.type="button";csv.textContent="CSV";csv.onclick=()=>{if(!data)return;const rows=data.mesh?[["x","y","z"],...data.mesh.y.flatMap((y,j)=>data.mesh.x.map((x,i)=>[x,y,data.mesh.z[j][i]??""]))]:[["serie","x","y"],...data.curves.flatMap((c,i)=>c.points.map(([x,y])=>[i+1,x??"",y??""])),...data.scatter.map(([x,y])=>["observations",x,y])];const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="graphique.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};controls.append(csv);
   return {set,clear};
 })();

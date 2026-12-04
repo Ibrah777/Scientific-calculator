@@ -165,10 +165,18 @@ def bounded_diff(expr,*args):
     # Forme publique : dérivation par variables et ordres entiers bornés.
     if not isinstance(expr,s.Expr) or len(args)>8: raise ValueError("Dérivation : expression scalaire, au plus huit arguments.")
     total=0
-    for a in args:
-        if isinstance(a,s.Symbol):total+=1
-        elif getattr(a,"is_Integer",False) and 0<=a<=12:total+=max(0,int(a)-1)
-        else:raise ValueError("Variable ou ordre entier de 0 à 12 attendu.")
+    i=0
+    while i<len(args):
+        variable=args[i]
+        if not isinstance(variable,s.Symbol):
+            raise ValueError("Variable attendue avant chaque ordre de dérivation.")
+        i+=1
+        order=1
+        if i<len(args) and getattr(args[i],"is_Integer",False):
+            order=int(args[i])
+            if not 0<=order<=12:raise ValueError("Ordre entier de 0 à 12 attendu.")
+            i+=1
+        total+=order
     if total>12:raise ValueError("Ordre total maximal 12.")
     return s.diff(expr,*args)
 
@@ -318,6 +326,62 @@ def surface(f,x,y,a,b,c,d):
     mesh=[[real_sample(f,{x:u,y:v}) for u in xs] for v in ys]
     out=result(f,["Surface z = f(x,y), grille de 21 × 21 points. Les trois axes sont normalisés séparément pour l’affichage."])
     out["surface"]={"x":xs,"y":ys,"z":mesh}
+    return out
+
+def implicite(f,x,y,a,b,c,d):
+    """Approximate polynomial zero contour using bounded marching triangles."""
+    import math
+    if not isinstance(x,s.Symbol) or not isinstance(y,s.Symbol) or x==y or not isinstance(f,s.Expr) or f.free_symbols-{x,y}:
+        raise ValueError("Expression polynomiale à deux variables distinctes attendue.")
+    def degree(node):
+        if not node.free_symbols:return 0
+        if node in (x,y):return 1
+        if isinstance(node,s.Add):return max(map(degree,node.args))
+        if isinstance(node,s.Mul):return sum(map(degree,node.args))
+        if isinstance(node,s.Pow) and node.exp.is_Integer and 0<=node.exp<=8:
+            return degree(node.base)*int(node.exp)
+        raise ValueError("Polynôme de degré total 8 maximum.")
+    if degree(f)>8:raise ValueError("Polynôme de degré total 8 maximum.")
+    poly=s.Poly(f,x,y)
+    if poly.is_zero:raise ValueError("Le polynôme nul décrit tout le plan.")
+    terms=[]
+    for (i,j),coef in poly.terms():
+        v=float(real(coef,"coefficient"))
+        if not math.isfinite(v) or abs(v)>1e100 or (v==0 and coef!=0):
+            raise ValueError("Coefficient hors limites numériques.")
+        terms.append((i,j,v))
+    scale=max(abs(v) for _,_,v in terms)
+    terms=[(i,j,v/scale) for i,j,v in terms]
+    xmin,xmax=graph_bounds(a,b);ymin,ymax=graph_bounds(c,d)
+    if max(map(abs,(xmin,xmax,ymin,ymax)))>10000:raise ValueError("Fenêtre limitée à ±10 000.")
+    n=41
+    xs=[xmin+(xmax-xmin)*i/(n-1) for i in range(n)]
+    ys=[ymin+(ymax-ymin)*i/(n-1) for i in range(n)]
+    z=[[math.fsum(v*u**i*w**j for i,j,v in terms) for u in xs] for w in ys]
+    segments=[]
+    def triangle(vertices):
+        hits=[]
+        def add(p):
+            if p not in hits:hits.append(p)
+        for k in range(3):
+            p,q=vertices[k],vertices[(k+1)%3]
+            v,w=p[2],q[2]
+            if v==0:add(p[:2])
+            if w==0:add(q[:2])
+            if (v<0<w) or (w<0<v):
+                t=v/(v-w);add((p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])))
+        if len(hits)==2:segments.extend([list(hits[0]),list(hits[1]),[None,None]])
+    for j in range(n-1):
+        for i in range(n-1):
+            p=(xs[i],ys[j],z[j][i]);q=(xs[i+1],ys[j],z[j][i+1])
+            r=(xs[i+1],ys[j+1],z[j+1][i+1]);t=(xs[i],ys[j+1],z[j+1][i])
+            triangle((p,q,r));triangle((p,r,t))
+    out=result(s.Eq(f,0,evaluate=False),["Tracé implicite numérique : grille de 41 × 41 points et interpolation linéaire.", "Approximation non certifiée : les tangences, racines isolées ou composantes fines peuvent être manquées."])
+    if segments:
+        out["curves"]=[{"label":"F(x,y) = 0","points":segments}]
+        out["equalAxes"]=True
+        out["graphBounds"]=[xmin,xmax,ymin,ymax]
+    else:out["steps"].append("Aucun segment détecté dans cette fenêtre ; cela ne prouve pas l’absence de solution.")
     return out
 
 def lancer(v,angle):
@@ -2766,7 +2830,7 @@ FUNCTIONS={
     "ressort":ressort,"pendule":pendule,"orbite":orbite,"resistances":resistances,"joule":joule,
     "rc":rc,"rlc":rlc,"snell":snell,"lentille":lentille,"photon":photon,"chaleur":chaleur,
     "rendement":rendement,"lorentz":lorentz,"energie_repos":energie_repos,"de_broglie":de_broglie,
-    "curves":curves,"intersection":intersection,"tangente":tangente,"surface":surface,"lancer":lancer,
+    "curves":curves,"intersection":intersection,"tangente":tangente,"surface":surface,"implicite":implicite,"lancer":lancer,
     "suite_arith":suite_arith,"suite_geo":suite_geo,"stats":stats,"taylor":taylor,
     "gaz":gaz,"projectile":projectile,"radioactif":radioactif,"n_masse":n_masse,
     "avancement":avancement,"adn":adn,"logistique":logistique,
@@ -3036,6 +3100,14 @@ def selftest():
     for invalid in ["1/0","__import__('os')","x.__class__","hardy(2)"]:
         assert "error" in json.loads(calculate_json(invalid)),invalid
     assert len(calculate("plot(x^2,x,-2,2)")["points"])==401
+    contour=calculate("implicite(x^2+y^2-1,x,y,-2,2,-2,2)")
+    assert contour["graphBounds"]==[-2,2,-2,2]
+    pts=[p for p in contour["curves"][0]["points"] if p[0] is not None]
+    assert pts and max(abs(u*u+v*v-1) for u,v in pts)<0.02
+    assert "curves" not in calculate("implicite(x^2+y^2+1,x,y,-2,2,-2,2)")
+    assert calculate("implicite(x-y,x,y,-2,2,-2,2)")["curves"]
+    for invalid in ["implicite(0,x,y,-2,2,-2,2)","implicite(sin(x)+y,x,y,-2,2,-2,2)","implicite(x^9+y,x,y,-2,2,-2,2)","implicite(x+y,x,x,-2,2,-2,2)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     assert abs(float(parse(calculate('masse("Ca(OH)2")')["text"]))-74.092)<0.001
     more = {"suite_arith(2,3,4)":"14","suite_geo(2,3,4)":"162",
         "radioactif(80,6,2)":"10","n_masse(18,18)":"1",
@@ -3368,6 +3440,11 @@ def selftest():
     assert notebook_cell("derivative(a*x^2,x)",bindings)["text"]=="8*x/3"
     assert "error" in json.loads(calculate_json("derivative(x,x,1000000000)"))
     assert calculate("derivative(x^4,x,2)")["text"]=="12*x**2"
+    assert calculate("derivative(x+y^12,x,0,y,12)")["text"]=="479001600"
+    assert calculate("derivative(x^4,x,0)")["text"]=="x**4"
+    assert calculate("derivative(x^2*y^3,x,2,y,3)")["text"]=="12"
+    for invalid in ["derivative(x,x,12,x)", "derivative(x,2)", "derivative(x,x,1,1)", "derivative(x,x,-1)"]:
+        assert "error" in json.loads(calculate_json(invalid)),invalid
     assert abs(float(parse(calculate('masse("H2O")')["text"]))-18.015)<0.00001
     assert "error" in json.loads(calculate_json('masse("Tc")'))
     smoke_test()
