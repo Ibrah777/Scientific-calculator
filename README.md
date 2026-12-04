@@ -6,6 +6,8 @@ Application scientifique indépendante pour les mathématiques, la physique, la 
 
 Dans **Entraînement → Révision ciblée**, reprends les variantes ratées au premier essai ou dont tu as consulté directement la correction. La liste respecte les filtres de discipline et de difficulté. Une bonne réponse retire la variante de la liste sans modifier le score au premier essai ; consulter la correction ne suffit pas. Historique local, sans compte ni stockage de la réponse saisie. Ce premier lot est en validation.
 
+Avec **Mini-série**, fais cinq exercices selon la discipline et la difficulté choisies. La compétence choisie n’est pas un filtre pour ce mode : les familles alternent quand le choix le permet. Le bilan distingue les réponses justes, les exercices à revoir, les corrections consultées et les passes. Passer une question ne change pas la progression locale ; les réponses évaluées et les corrections consultées y sont enregistrées comme dans le mode normal. La série et son bilan ne sont pas conservés après rechargement.
+
 ## Version 5.0 RC2 (validation en cours)
 
 - Calcul symbolique avec SymPy, exécuté localement dans le navigateur grâce à Pyodide.

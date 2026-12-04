@@ -44,4 +44,22 @@ test("Révision : ignorer les marqueurs non booléens et un ancien échec rempla
  const h=M.loadHistory([attempt("force",2,true),attempt("force",2),invalid]);
  assert.deepEqual(M.reviewQueue(h),[attempt("force",1)]);
 });
+test("Mini-série déterministe : cinq exercices filtrés et familles équilibrées",()=>{
+ const questions=M.createSeries("Physique",1,42);
+ assert.equal(questions.length,5);
+ assert.deepEqual(questions,M.createSeries("Physique",1,42));
+ assert.ok(questions.every(x=>x.subject==="Physique"&&x.level===1));
+ assert.equal(new Set(questions.map(x=>x.id)).size,2);
+ assert.ok(questions.every((x,i)=>i===0||x.id!==questions[i-1].id));
+ assert.equal(new Set(M.createSeries("Toutes",0,42).map(x=>x.id)).size,5);
+});
+test("Mini-série avec une seule famille : cinq variantes, et filtres invalides rejetés",()=>{
+ const questions=M.createSeries("SVT",1,42);
+ assert.equal(new Set(questions.map(x=>x.question)).size,5);
+ assert.ok(questions.every(x=>x.id==="frequency"));
+ assert.throws(()=>M.createSeries("SVT",4,42));
+});
+test("Bilan de mini-série : résultats séparés des corrections visibles et des passes",()=>{
+ assert.deepEqual(M.seriesTotals(["correct","incorrect","revealed","skipped","skipped"].map(outcome=>({outcome}))),{correct:1,incorrect:1,revealed:1,skipped:2});
+});
 console.log(n+" tests entraînement réussis");

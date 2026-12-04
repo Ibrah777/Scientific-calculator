@@ -54,6 +54,30 @@ const ExerciseModel=(()=>{
     if(i<0||history[i].correct||history[i].reviewed)return history;
     return history.map((row,j)=>j===i?{...row,reviewed:true}:row);
   }
-  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats,reviewQueue,markReviewed};
+  function createSeries(subject,level,seed){
+    const pool=templates.filter(t=>(subject==="Toutes"||t[1]===subject)&&(!level||t[2]===level));
+    if(!pool.length||!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error("Série indisponible.");
+    const r=rng(seed),questions=[],used=new Map();
+    while(questions.length<5){
+      const bag=pool.slice();
+      for(let i=bag.length-1;i>0;i--){const j=r(0,i);[bag[i],bag[j]]=[bag[j],bag[i]]}
+      if(bag.length>1&&bag[0][0]===questions.at(-1)?.id)[bag[0],bag[1]]=[bag[1],bag[0]];
+      for(const [id] of bag){
+        if(questions.length===5)break;
+        const seen=used.get(id)||new Set();let variant=r(0,4294967295),question=generate(id,variant);
+        for(let tries=0;tries<24&&seen.has(question.question);tries++){
+          variant=r(0,4294967295);question=generate(id,variant);
+        }
+        seen.add(question.question);used.set(id,seen);questions.push(question);
+      }
+    }
+    return questions;
+  }
+  function seriesTotals(results){
+    const totals={correct:0,incorrect:0,revealed:0,skipped:0};
+    for(const row of results)if(Object.hasOwn(totals,row.outcome))totals[row.outcome]++;
+    return totals;
+  }
+  return {templates:templates.map(t=>t.slice(0,4)),generate,gradeCommand,loadHistory,stats,reviewQueue,markReviewed,createSeries,seriesTotals};
 })();
 if(typeof module!=="undefined")module.exports=ExerciseModel;
